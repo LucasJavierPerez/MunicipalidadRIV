@@ -1,0 +1,240 @@
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { BarChart3, Map, ArrowRight, Building2, ShieldCheck, ExternalLink } from 'lucide-react';
+
+const PresupuestoApp = lazy(() => import('./presupuesto/PresupuestoApp'));
+const MapaApp = lazy(() => import('./mapa/MapaApp'));
+
+type RouteView = 'home' | 'presupuesto' | 'mapa';
+
+function parseHash(): RouteView {
+  const h = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
+  if (h === 'presupuesto') return 'presupuesto';
+  if (h === 'mapa') return 'mapa';
+  return 'home';
+}
+
+export default function App() {
+  const [route, setRoute] = useState<RouteView>(parseHash);
+
+  useEffect(() => {
+    const onHash = () => setRoute(parseHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const navigate = (next: RouteView) => {
+    window.location.hash = next === 'home' ? '#/' : `#/${next}`;
+    setRoute(next);
+  };
+
+  if (route === 'home') {
+    return (
+      <div className="min-h-screen bg-[#0b0f14] text-slate-100 flex flex-col">
+        {/* Subtle grid background */}
+        <div
+          className="fixed inset-0 pointer-events-none opacity-[0.04]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+
+        <header className="relative z-10 border-b border-slate-800/80 bg-[#0b0f14]/90 backdrop-blur">
+          <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
+                <Building2 className="w-4 h-4 text-sky-400" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold tracking-tight text-slate-100">
+                  Río Cuarto · Proyecto de Gobierno
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Plataforma de Análisis Fiscal y Cartografía Territorial
+                </div>
+              </div>
+            </div>
+            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 font-mono-num">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Datos oficiales 2026 · IDECOR · OSM</span>
+            </div>
+          </div>
+        </header>
+
+        <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-6 py-14 flex flex-col justify-center">
+          <div className="max-w-2xl mb-12">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs text-sky-300 mb-5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              Dos módulos independientes · Basados en fuentes primarias verificadas
+            </div>
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.1] mb-4">
+              Diagnóstico real para una municipalidad autosuficiente.
+            </h1>
+            <p className="text-slate-400 text-base sm:text-lg leading-relaxed">
+              Elegí el módulo de trabajo. Cada herramienta funciona de forma autónoma: auditoría y simulación del presupuesto municipal por un lado, y cartografía interactiva de infraestructura y problemáticas barriales por el otro.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Project 1: Presupuesto */}
+            <button
+              onClick={() => navigate('presupuesto')}
+              className="group text-left rounded-2xl bg-[#10161f] border border-slate-800 hover:border-sky-500/50 p-7 transition-all duration-200 hover:bg-[#131b26] flex flex-col justify-between shadow-lg shadow-black/30"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
+                    <BarChart3 className="w-6 h-6 text-sky-400" />
+                  </div>
+                  <span className="text-xs font-mono-num px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
+                    PROYECTO 01
+                  </span>
+                </div>
+                <h2 className="text-2xl font-bold text-white mb-2.5 group-hover:text-sky-300 transition-colors">
+                  Presupuesto Municipal 2026
+                </h2>
+                <p className="text-sm text-slate-400 leading-relaxed mb-6">
+                  Desglose forense de los <span className="text-slate-200 font-mono-num">$236.829M</span> vigentes y ejecutados al 3° trimestre (22 jurisdicciones, programas, partidas y CAIF) + simulador interactivo de reasignación y autosuficiencia para financiar obras propias.
+                </p>
+                <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-800/80 mb-6">
+                  <div>
+                    <div className="text-[11px] text-slate-500 uppercase">Vigente 2026</div>
+                    <div className="text-sm font-mono-num font-semibold text-slate-200">$236.829M</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500 uppercase">Obra ejec. 9M</div>
+                    <div className="text-sm font-mono-num font-semibold text-amber-400">3,4% ($5.463M)</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500 uppercase">Reconciliación</div>
+                    <div className="text-sm font-mono-num font-semibold text-emerald-400">$0,00 diff</div>
+                  </div>
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-sky-400 group-hover:gap-3 transition-all">
+                Abrir Análisis y Simulador Fiscal
+                <ArrowRight className="w-4 h-4" />
+              </div>
+            </button>
+
+            {/* Project 2: Mapa */}
+            <button
+              onClick={() => navigate('mapa')}
+              className="group text-left rounded-2xl bg-[#10161f] border border-slate-800 hover:border-emerald-500/50 p-7 transition-all duration-200 hover:bg-[#131b26] flex flex-col justify-between shadow-lg shadow-black/30"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center">
+                    <Map className="w-6 h-6 text-emerald-400" />
+                  </div>
+                  <span className="text-xs font-mono-num px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
+                    PROYECTO 02
+                  </span>
+                </div>
+                <h2 className="text-2xl font-bold text-white mb-2.5 group-hover:text-emerald-300 transition-colors">
+                  Mapa Interactivo de Río Cuarto
+                </h2>
+                <p className="text-sm text-slate-400 leading-relaxed mb-6">
+                  Explorador cartográfico real por lentes temáticos sobre las <span className="text-slate-200 font-mono-num">63 vecinales</span> oficiales: calles de tierra vs pavimento, salud, escuelas, espacios verdes, comisarías y capa editable para relevar delincuencia, baches y falta de servicios.
+                </p>
+                <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-800/80 mb-6">
+                  <div>
+                    <div className="text-[11px] text-slate-500 uppercase">Vecinales</div>
+                    <div className="text-sm font-mono-num font-semibold text-slate-200">63 oficiales</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500 uppercase">Calles tierra</div>
+                    <div className="text-sm font-mono-num font-semibold text-amber-400">1.035 cuadras</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500 uppercase">Equipamiento</div>
+                    <div className="text-sm font-mono-num font-semibold text-emerald-400">751 capas</div>
+                  </div>
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400 group-hover:gap-3 transition-all">
+                Abrir Mapa Cartográfico por Lentes
+                <ArrowRight className="w-4 h-4" />
+              </div>
+            </button>
+          </div>
+        </main>
+
+        <footer className="relative z-10 border-t border-slate-800/70 py-5 px-6 text-xs text-slate-500">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>Fuentes: Secretaría de Economía e Innovación de Río Cuarto (Ord. 307/25 y Ejecución 3T 2026) · IDECOR Córdoba · OpenStreetMap.</span>
+            <a
+              href="https://economiariocuarto.gob.ar/transparencia/informacion-economica-financiera"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-200"
+            >
+              Portal Oficial <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0b0f14] text-slate-100 flex flex-col">
+      {/* Compact persistent top switcher bar so both projects remain cleanly separated */}
+      <header className="sticky top-0 z-40 h-13 border-b border-slate-800/90 bg-[#0b0f14]/95 backdrop-blur px-4 flex items-center justify-between gap-3">
+        <button
+          onClick={() => navigate('home')}
+          className="flex items-center gap-2.5 text-left hover:opacity-90 transition-opacity"
+        >
+          <div className="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center">
+            <Building2 className="w-3.5 h-3.5 text-sky-400" />
+          </div>
+          <span className="text-sm font-semibold text-slate-100 hidden sm:inline">
+            Río Cuarto
+          </span>
+        </button>
+
+        <nav className="flex items-center gap-1 bg-[#111722] p-1 rounded-lg border border-slate-800">
+          <button
+            onClick={() => navigate('presupuesto')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              route === 'presupuesto'
+                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/35'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            Presupuesto y Simulador
+          </button>
+          <button
+            onClick={() => navigate('mapa')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              route === 'mapa'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Map className="w-3.5 h-3.5" />
+            Mapa Territorial
+          </button>
+        </nav>
+
+        <div className="text-[11px] font-mono-num text-slate-500 hidden md:block">
+          {route === 'presupuesto' ? 'Ord. 307/25 · 3T 2026' : 'IDECOR + OSM · 63 Vecinales'}
+        </div>
+      </header>
+
+      <div className="flex-1 min-h-0">
+        <Suspense
+          fallback={
+            <div className="h-[calc(100vh-3.25rem)] flex items-center justify-center text-sm text-slate-400 font-mono-num">
+              Cargando módulo...
+            </div>
+          }
+        >
+          {route === 'presupuesto' ? <PresupuestoApp /> : <MapaApp />}
+        </Suspense>
+      </div>
+    </div>
+  );
+}

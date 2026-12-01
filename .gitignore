@@ -1,0 +1,18 @@
+# OS & Editor
+.DS_Store
+*.swp
+.vscode/
+
+# Node / Build
+web/node_modules/
+web/dist/
+*.log
+*.tsbuildinfo
+
+# Raw downloaded official PDFs (>100MB, reproducible from presupuesto/catalogo_oficial.json)
+presupuesto/fuentes_oficiales/
+presupuesto/texto_extraido/
+presupuesto/datos_procesados/presupuesto_2026_completo.json
+
+# Raw GIS downloads (reproducible from IDECOR WFS / Overpass)
+mapa/datos_oficiales/

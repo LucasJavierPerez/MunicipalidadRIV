@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #0b0f14;
+    color: #e6edf3;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0d1218;
+}
+::-webkit-scrollbar-thumb {
+  background: #253040;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #36465c;
+}
+
+/* MapLibre popup override for dark civic-cartography theme */
+.maplibregl-popup-content {
+  background: rgba(13, 18, 25, 0.96) !important;
+  color: #e6edf3 !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-radius: 10px !important;
+  padding: 10px 12px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  backdrop-filter: blur(12px);
+}
+.maplibregl-popup-tip {
+  border-top-color: rgba(13, 18, 25, 0.96) !important;
+  border-bottom-color: rgba(13, 18, 25, 0.96) !important;
+}
+.maplibregl-ctrl-attrib {
+  background: rgba(11, 15, 20, 0.78) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: #cbd5e1 !important;
+}
