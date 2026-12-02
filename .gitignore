@@ -16,3 +16,8 @@ presupuesto/datos_procesados/presupuesto_2026_completo.json
 
 # Raw GIS downloads (reproducible from IDECOR WFS / Overpass)
 mapa/datos_oficiales/
+
+# Generated local RAG index binaries (reproducible via `python3 rag/ingestar.py`)
+rag/conocimiento.db
+rag/tfidf_index.pkl
+rag/ollama_embeddings.npy

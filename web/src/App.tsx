@@ -1,15 +1,17 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { BarChart3, Map, ArrowRight, Building2, ShieldCheck, ExternalLink } from 'lucide-react';
+import { BarChart3, Map, Network, ArrowRight, Building2, ShieldCheck, ExternalLink } from 'lucide-react';
 
 const PresupuestoApp = lazy(() => import('./presupuesto/PresupuestoApp'));
 const MapaApp = lazy(() => import('./mapa/MapaApp'));
+const GrafoApp = lazy(() => import('./grafo/GrafoApp'));
 
-type RouteView = 'home' | 'presupuesto' | 'mapa';
+type RouteView = 'home' | 'presupuesto' | 'mapa' | 'grafo';
 
 function parseHash(): RouteView {
   const h = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
   if (h === 'presupuesto') return 'presupuesto';
   if (h === 'mapa') return 'mapa';
+  if (h === 'grafo') return 'grafo';
   return 'home';
 }
 
@@ -66,17 +68,17 @@ export default function App() {
           <div className="max-w-2xl mb-12">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[13px] text-sky-300 mb-5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              Dos módulos independientes · Basados en fuentes primarias verificadas
+              Tres módulos independientes · Basados en fuentes primarias verificadas
             </div>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.1] mb-4">
               Diagnóstico real para una municipalidad autosuficiente.
             </h1>
             <p className="text-slate-300 text-base sm:text-lg leading-relaxed">
-              Elegí el módulo de trabajo. Cada herramienta funciona de forma autónoma: auditoría y simulación del presupuesto municipal por un lado, y cartografía interactiva de infraestructura y problemáticas barriales por el otro.
+              Elegí el módulo de trabajo. Cada herramienta funciona de forma autónoma: auditoría y simulación del presupuesto municipal, cartografía interactiva de infraestructura y problemáticas barriales, y un grafo navegable con todas las notas y fuentes del proyecto.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Project 1: Presupuesto */}
             <button
               onClick={() => navigate('presupuesto')}
@@ -158,6 +160,47 @@ export default function App() {
                 <ArrowRight className="w-4 h-4" />
               </div>
             </button>
+
+            {/* Project 3: Grafo de conocimiento */}
+            <button
+              onClick={() => navigate('grafo')}
+              className="group text-left rounded-2xl bg-[#111824] border border-slate-700/80 hover:border-violet-500/50 p-7 transition-all duration-200 hover:bg-[#131b26] flex flex-col justify-between shadow-lg shadow-black/30"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-violet-500/15 border border-violet-400/30 flex items-center justify-center">
+                    <Network className="w-6 h-6 text-violet-400" />
+                  </div>
+                  <span className="text-xs font-mono-num px-2.5 py-1 rounded-md bg-slate-900 border border-slate-700/80 text-slate-200">
+                    PROYECTO 03
+                  </span>
+                </div>
+                <h2 className="text-2xl font-bold text-white mb-2.5 group-hover:text-violet-300 transition-colors">
+                  Grafo y Fuentes
+                </h2>
+                <p className="text-[15px] text-slate-300 leading-relaxed mb-6">
+                  Grafo interactivo estilo Obsidian con las <span className="text-white font-mono-num">112 notas</span> de la base de conocimiento: plan de gobierno, hallazgos, presupuesto, fuentes oficiales y los 63 barrios. Buscá en todo el texto, leé cada nota y compartí un enlace directo.
+                </p>
+                <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-800/80 mb-6">
+                  <div>
+                    <div className="text-xs text-slate-400 uppercase tracking-wide">Notas</div>
+                    <div className="text-[15px] font-mono-num font-semibold text-slate-200">112</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-400 uppercase tracking-wide">Enlaces</div>
+                    <div className="text-[15px] font-mono-num font-semibold text-amber-400">637</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-400 uppercase tracking-wide">Fuentes</div>
+                    <div className="text-[15px] font-mono-num font-semibold text-violet-400">Oficiales</div>
+                  </div>
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-violet-400 group-hover:gap-3 transition-all">
+                Explorar el Grafo de Conocimiento
+                <ArrowRight className="w-4 h-4" />
+              </div>
+            </button>
           </div>
         </main>
 
@@ -217,10 +260,25 @@ export default function App() {
             <Map className="w-3.5 h-3.5" />
             Mapa Territorial
           </button>
+          <button
+            onClick={() => navigate('grafo')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors ${
+              route === 'grafo'
+                ? 'bg-violet-500/20 text-violet-300 border border-violet-500/35'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <Network className="w-3.5 h-3.5" />
+            Grafo y Fuentes
+          </button>
         </nav>
 
         <div className="text-xs font-mono-num text-slate-300 hidden md:block">
-          {route === 'presupuesto' ? 'Ord. 307/25 · 3T 2026' : 'SIG Municipal + IDECOR · 63 Vecinales'}
+          {route === 'presupuesto'
+            ? 'Ord. 307/25 · 3T 2026'
+            : route === 'mapa'
+              ? 'SIG Municipal + IDECOR · 63 Vecinales'
+              : '112 notas · 637 enlaces'}
         </div>
       </header>
 
@@ -232,7 +290,7 @@ export default function App() {
             </div>
           }
         >
-          {route === 'presupuesto' ? <PresupuestoApp /> : <MapaApp />}
+          {route === 'presupuesto' ? <PresupuestoApp /> : route === 'mapa' ? <MapaApp /> : <GrafoApp />}
         </Suspense>
       </div>
     </div>
