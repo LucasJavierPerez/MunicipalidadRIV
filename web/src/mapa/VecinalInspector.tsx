@@ -242,7 +242,7 @@ export default function VecinalInspector(p: Props) {
     return (
       <button
         onClick={() => p.onOpenChange(true)}
-        className="absolute z-20 top-3 right-3 h-10 px-3 inline-flex items-center gap-2 rounded-lg bg-[#0d1219]/90 backdrop-blur-md border border-slate-700/80 text-[13px] font-medium text-slate-100 shadow-lg hover:bg-slate-800/90"
+        className="absolute z-20 top-3 right-3 h-10 px-3 inline-flex items-center gap-2 rounded-lg bg-[#0e141e]/[0.97] border border-slate-700/85 text-[13px] font-medium text-slate-100 shadow-lg hover:bg-slate-800 [transform:translateZ(0)] [backface-visibility:hidden]"
         aria-label="Abrir explorador"
       >
         <Compass className="w-4 h-4 text-emerald-400" />
@@ -274,7 +274,7 @@ export default function VecinalInspector(p: Props) {
 
   return (
     <aside
-      className="absolute z-30 left-3 right-3 bottom-3 max-h-[55%] md:left-auto md:top-3 md:bottom-9 md:max-h-none md:w-[360px] flex flex-col rounded-xl bg-[#0d1219]/90 backdrop-blur-md border border-slate-700/70 shadow-2xl shadow-black/50"
+      className="absolute z-30 left-3 right-3 bottom-3 max-h-[55%] md:left-auto md:top-3 md:bottom-9 md:max-h-none md:w-[360px] flex flex-col rounded-xl bg-[#0e141e]/[0.97] border border-slate-700/80 shadow-2xl shadow-black/60 [transform:translateZ(0)] [backface-visibility:hidden]"
       aria-label="Explorador de Río Cuarto"
     >
       {header}

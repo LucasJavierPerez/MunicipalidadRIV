@@ -507,6 +507,7 @@ export default function MapaApp() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const lastTipHtmlRef = useRef<string>('');
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const hoverIdRef = useRef<string | null>(null);
   const selectedPrevRef = useRef<string | null>(null);
@@ -721,6 +722,7 @@ export default function MapaApp() {
 
     const hideTip = () => {
       if (tooltipRef.current) tooltipRef.current.style.display = 'none';
+      lastTipHtmlRef.current = '';
     };
     const setHover = (id: string | null) => {
       if (hoverIdRef.current === id) return;
@@ -787,11 +789,16 @@ export default function MapaApp() {
         hideTip();
         return;
       }
-      tip.innerHTML = html;
+      if (html !== lastTipHtmlRef.current) {
+        tip.innerHTML = html;
+        lastTipHtmlRef.current = html;
+      }
       tip.style.display = 'block';
       const w = canvas.clientWidth;
       const flipX = e.point.x > w - 240;
-      tip.style.transform = `translate(${flipX ? e.point.x - 14 : e.point.x + 14}px, ${e.point.y + 14}px) translateX(${flipX ? '-100%' : '0'})`;
+      const tx = Math.round(flipX ? e.point.x - 14 : e.point.x + 14);
+      const ty = Math.round(e.point.y + 14);
+      tip.style.transform = `translate3d(${tx}px, ${ty}px, 0) translateX(${flipX ? '-100%' : '0'})`;
     });
 
     map.on('mouseout', () => {
@@ -964,17 +971,17 @@ export default function MapaApp() {
   const cameraRight = isDesktop && inspectorOpen ? 384 : 12;
 
   const btnCls =
-    'w-9 h-9 inline-flex items-center justify-center rounded-lg bg-[#0d1219]/90 backdrop-blur-md border border-slate-700/80 text-slate-200 shadow-lg hover:bg-slate-800/90 transition-colors';
+    'w-9 h-9 inline-flex items-center justify-center rounded-lg bg-[#0e141e]/[0.97] border border-slate-700/85 text-slate-200 shadow-lg hover:bg-slate-800 transition-colors [transform:translateZ(0)] [backface-visibility:hidden]';
 
   return (
     <div className="relative w-full h-[calc(100vh-3.25rem)] overflow-hidden bg-[#0b0f14]">
       {/* inline position: maplibre-gl.css sets .maplibregl-map{position:relative}, which would beat Tailwind's `absolute` */}
       <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
 
-      {/* hover tooltip (updated imperatively, no re-render per mouse move) */}
+      {/* hover tooltip (updated imperatively, GPU-promoted, no backdrop-filter over WebGL) */}
       <div
         ref={tooltipRef}
-        className="pointer-events-none absolute left-0 top-0 z-30 hidden max-w-[240px] rounded-lg border border-slate-700/80 bg-[#0d1219]/95 px-2.5 py-1.5 text-[13px] leading-snug text-slate-200 shadow-xl backdrop-blur-md"
+        className="pointer-events-none absolute left-0 top-0 z-30 hidden max-w-[240px] rounded-lg border border-slate-700/85 bg-[#0e141e]/[0.98] px-2.5 py-1.5 text-[13px] leading-snug text-slate-200 shadow-xl will-change-transform [backface-visibility:hidden]"
       />
 
       {/* top action bar */}
@@ -984,10 +991,10 @@ export default function MapaApp() {
       >
         <button
           onClick={() => (pinMode ? (setPinMode(false), setPinHint(null)) : startPin(null))}
-          className={`pointer-events-auto h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border text-[13px] font-semibold shadow-lg backdrop-blur-md transition-colors ${
+          className={`pointer-events-auto h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border text-[13px] font-semibold shadow-lg transition-colors [transform:translateZ(0)] ${
             pinMode
-              ? 'bg-red-500/20 border-red-400/60 text-red-100 hover:bg-red-500/30'
-              : 'bg-sky-500/90 border-sky-300/60 text-slate-950 hover:bg-sky-400'
+              ? 'bg-[#2a1215] border-red-400/70 text-red-100 hover:bg-[#3a161b]'
+              : 'bg-sky-500 border-sky-300/60 text-slate-950 hover:bg-sky-400'
           }`}
         >
           {pinMode ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
@@ -995,7 +1002,7 @@ export default function MapaApp() {
           <span className="sm:hidden">{pinMode ? 'Cancelar' : 'Registrar'}</span>
         </button>
 
-        <div className="pointer-events-auto h-9 inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0d1219]/90 backdrop-blur-md border border-slate-700/80 shadow-lg" role="radiogroup" aria-label="Mapa base">
+        <div className="pointer-events-auto h-9 inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0e141e]/[0.97] border border-slate-700/85 shadow-lg [transform:translateZ(0)] [backface-visibility:hidden]" role="radiogroup" aria-label="Mapa base">
           {BASEMAPS.map((b) => (
             <button
               key={b.id}
@@ -1019,7 +1026,7 @@ export default function MapaApp() {
           className="pointer-events-none absolute z-20 flex justify-center"
           style={{ left: leftInset, right: isDesktop ? rightInset + 52 : rightInset, top: 60 }}
         >
-          <div className="pointer-events-auto max-w-md rounded-lg border border-sky-400/50 bg-[#0d1219]/95 backdrop-blur-md px-3 py-2 shadow-xl text-[13px] text-slate-200 flex items-center gap-2.5">
+          <div className="pointer-events-auto max-w-md rounded-lg border border-sky-400/50 bg-[#0e141e]/[0.98] px-3 py-2 shadow-xl text-[13px] text-slate-200 flex items-center gap-2.5 [transform:translateZ(0)]">
             <Crosshair className="w-4 h-4 text-sky-400 shrink-0" />
             <span className="leading-snug">
               Hacé clic en el mapa para ubicar el problema{pinHint ? <> en <b className="text-white">{pinHint.properties.nombre}</b></> : ''}. <span className="text-slate-300">Esc para cancelar.</span>

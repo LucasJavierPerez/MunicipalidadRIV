@@ -67,7 +67,7 @@ export function ReporteModal({ initial, editing, vecinales, onSave, onCancel }: 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
@@ -236,7 +236,7 @@ export function ReporteDetalle({ reporte, onEdit, onDelete, onClose }: DetallePr
   useEffect(() => setConfirm(false), [reporte.id]);
 
   return (
-    <div className="rounded-xl border border-slate-700/80 bg-[#0d1219]/95 backdrop-blur-md shadow-2xl shadow-black/50 w-[min(22rem,calc(100vw-1.5rem))]">
+    <div className="rounded-xl border border-slate-700/85 bg-[#0e141e]/[0.98] shadow-2xl shadow-black/60 w-[min(22rem,calc(100vw-1.5rem))] [transform:translateZ(0)] [backface-visibility:hidden]">
       <div className="flex items-start gap-2 px-3.5 pt-3">
         <span className="mt-1 w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-white/80" style={{ background: cat.color }} />
         <div className="min-w-0 flex-1">

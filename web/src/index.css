@@ -49,21 +49,21 @@
   background: #36465c;
 }
 
-/* MapLibre popup override for dark civic-cartography theme */
+/* MapLibre popup override (no backdrop-filter over WebGL to avoid compositor flicker) */
 .maplibregl-popup-content {
-  background: rgba(13, 18, 25, 0.96) !important;
-  color: #e6edf3 !important;
-  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  background: #0e141e !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
   border-radius: 10px !important;
   padding: 12px 14px !important;
   font-size: 13px;
   line-height: 1.5;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
-  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;
+  transform: translateZ(0);
 }
 .maplibregl-popup-tip {
-  border-top-color: rgba(13, 18, 25, 0.96) !important;
-  border-bottom-color: rgba(13, 18, 25, 0.96) !important;
+  border-top-color: #0e141e !important;
+  border-bottom-color: #0e141e !important;
 }
 .maplibregl-ctrl-attrib {
   background: rgba(11, 15, 20, 0.78) !important;

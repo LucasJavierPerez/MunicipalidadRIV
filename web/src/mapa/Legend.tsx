@@ -35,7 +35,7 @@ export default function Legend({ lens, metric, counts, layers, style }: Props) {
 
   return (
     <div
-      className="absolute z-20 bottom-3 w-[250px] max-h-[55%] overflow-y-auto rounded-xl bg-[#0d1219]/92 backdrop-blur-md border border-slate-700/80 shadow-xl shadow-black/40 px-3.5 py-3 pointer-events-none"
+      className="absolute z-20 bottom-3 w-[250px] max-h-[55%] overflow-y-auto rounded-xl bg-[#0e141e]/[0.97] border border-slate-700/85 shadow-xl shadow-black/50 px-3.5 py-3 pointer-events-none [transform:translateZ(0)] [backface-visibility:hidden]"
       style={style}
       aria-label="Leyenda"
     >

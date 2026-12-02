@@ -116,7 +116,7 @@ export default function LensDock(p: Props) {
     return (
       <button
         onClick={() => p.onOpenChange(true)}
-        className="absolute z-20 top-3 left-3 h-10 px-3 inline-flex items-center gap-2 rounded-lg bg-[#0d1219]/90 backdrop-blur-md border border-slate-700/80 text-[13px] font-medium text-slate-100 shadow-lg hover:bg-slate-800/90"
+        className="absolute z-20 top-3 left-3 h-10 px-3 inline-flex items-center gap-2 rounded-lg bg-[#0e141e]/[0.97] border border-slate-700/85 text-[13px] font-medium text-slate-100 shadow-lg hover:bg-slate-800 [transform:translateZ(0)] [backface-visibility:hidden]"
         aria-label="Abrir lentes territoriales"
       >
         <Layers className="w-4 h-4 text-sky-400" />
@@ -127,7 +127,7 @@ export default function LensDock(p: Props) {
 
   return (
     <aside
-      className="absolute z-30 top-3 left-3 right-3 md:right-auto md:w-[320px] max-h-[calc(100%-1.5rem)] md:max-h-[calc(100%-2.5rem)] flex flex-col rounded-xl bg-[#0d1219]/90 backdrop-blur-md border border-slate-700/70 shadow-2xl shadow-black/50"
+      className="absolute z-30 top-3 left-3 right-3 md:right-auto md:w-[320px] max-h-[calc(100%-1.5rem)] md:max-h-[calc(100%-2.5rem)] flex flex-col rounded-xl bg-[#0e141e]/[0.97] border border-slate-700/80 shadow-2xl shadow-black/60 [transform:translateZ(0)] [backface-visibility:hidden]"
       aria-label="Lentes territoriales"
     >
       <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-800/90 shrink-0">
