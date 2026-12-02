@@ -13,6 +13,8 @@ import {
   AlertOctagon,
   AlertTriangle,
   BookOpenCheck,
+  ExternalLink,
+  FileText,
   Gauge,
   HardHat,
   Info,
@@ -298,6 +300,28 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
                   {h.dato_principal}
                 </div>
                 <p className="text-[15px] text-slate-300 leading-relaxed">{h.detalle}</p>
+                {h.fuentes && h.fuentes.length > 0 && (
+                  <div className="mt-auto pt-3 border-t border-slate-800/90 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      <FileText className="w-3.5 h-3.5 text-sky-400" />
+                      Respaldo documental oficial
+                    </div>
+                    {h.fuentes.map((src, sIdx) => (
+                      <div key={sIdx} className="text-[13px] leading-snug text-slate-300">
+                        <a
+                          href={src.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2 decoration-sky-500/40"
+                        >
+                          {src.documento}
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
+                        <span className="text-slate-400"> — {src.referencia}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </article>
             );
           })}
@@ -312,13 +336,28 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
             title="Fuentes oficiales"
             subtitle={`${m.municipio} · ${m.ordenanza} · corte ${m.corte_ejecucion}`}
           />
-          <ul className="px-4 sm:px-5 pb-4 space-y-2">
-            {m.fuentes.map((f, i) => (
-              <li key={i} className="flex gap-2.5 text-[13px] text-slate-300 leading-relaxed">
-                <span className="font-mono-num text-sky-400 shrink-0">[{i + 1}]</span>
-                <span>{f}</span>
-              </li>
-            ))}
+          <ul className="px-4 sm:px-5 pb-4 space-y-2.5">
+            {m.fuentes_links && m.fuentes_links.length > 0
+              ? m.fuentes_links.map((fl, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-[14px] leading-relaxed">
+                    <span className="font-mono-num text-sky-400 shrink-0">[{i + 1}]</span>
+                    <a
+                      href={fl.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-slate-200 hover:text-sky-300 underline underline-offset-2 decoration-slate-600 hover:decoration-sky-400 transition-colors"
+                    >
+                      <span>{fl.titulo}</span>
+                      <ExternalLink className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                    </a>
+                  </li>
+                ))
+              : m.fuentes.map((f, i) => (
+                  <li key={i} className="flex gap-2.5 text-[13px] text-slate-300 leading-relaxed">
+                    <span className="font-mono-num text-sky-400 shrink-0">[{i + 1}]</span>
+                    <span>{f}</span>
+                  </li>
+                ))}
           </ul>
         </Card>
         <Card className="border-sky-400/20">

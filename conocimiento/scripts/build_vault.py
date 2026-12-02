@@ -161,11 +161,16 @@ def main():
     }
     for h in pres["hallazgos_clave"]:
         htitle = hallazgo_titles.get(h["id"], f"Hallazgo · {h['titulo'][:40]}")
+        src_lines = "\n".join(
+            f"- **{s['documento']}** — {s['referencia']} ([PDF oficial]({s['url']}))"
+            for s in h.get("fuentes", [])
+        )
         body = (
             f"# {h['titulo']}\n\n"
             f"- **Severidad:** `{h['severidad'].upper()}`\n"
             f"- **Dato verificado:** {h['dato_principal']}\n\n"
             f"{h['detalle']}\n\n"
+            f"## Respaldo Documental Oficial\n{src_lines or '- Ver [[Fuente · Ejecución Presupuestaria 3T 2026]]'}\n\n"
             f"## Vínculos\n- Fuente: [[Fuente · Ejecución Presupuestaria 3T 2026]]\n- Conecta con: {hallazgo_links.get(h['id'], '')}"
         )
         write_note("05_Perfiles_y_Hallazgos", htitle, {"tipo": "hallazgo", "severidad": h["severidad"], "tags": ["hallazgo", "presupuesto"]}, body)

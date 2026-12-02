@@ -5,6 +5,7 @@ export interface PresupuestoData {
     ordenanza: string;
     corte_ejecucion: string;
     fuentes: string[];
+    fuentes_links?: Array<{ titulo: string; url: string }>;
     proyecto_2027_referencia: {
       total_millones: number;
       variacion_nominal_pct: number;
@@ -64,6 +65,11 @@ export interface PresupuestoData {
     severidad: 'critico' | 'alto' | 'medio';
     dato_principal: string;
     detalle: string;
+    fuentes?: Array<{
+      documento: string;
+      referencia: string;
+      url: string;
+    }>;
   }>;
   recursos_resumen: Array<{
     code: string;
