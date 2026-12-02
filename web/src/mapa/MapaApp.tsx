@@ -10,9 +10,11 @@ import {
   GEO_FILES,
   LENS_BY_ID,
   OVERLAYS,
+  REDES,
   RIO_CUARTO_CENTER,
   RIO_CUARTO_MAX_BOUNDS,
   RIO_CUARTO_ZOOM,
+  SURFACE_COLORS,
   categoriaColorExpression,
   fillColorExpression,
   type OverlayId,
@@ -20,8 +22,10 @@ import {
 import { BASEMAPS, BASEMAP_BY_ID, type BasemapId } from './basemaps';
 import {
   fetchGeoJSON,
+  fetchJSON,
   geometryBBox,
   type BBox,
+  type RedesBounds,
   type VecinalCollection,
   type VecinalFeature,
 } from './geoUtils';
@@ -44,6 +48,7 @@ interface GeoData {
   seguridad: FeatureCollection;
   verdes: FeatureCollection;
   agua: FeatureCollection;
+  redesBounds: RedesBounds;
 }
 
 /**
@@ -64,9 +69,17 @@ function normalizeVecinales(fc: VecinalCollection): void {
   }
 }
 
+/** Short label for map symbols: drops the judicial-unit / delegation suffix of long official names. */
+function normalizeSeguridad(fc: FeatureCollection): void {
+  for (const f of fc.features) {
+    const n = String(f.properties?.nombre ?? '');
+    if (f.properties) f.properties.etiqueta = n.split(' / ')[0].split(' — ')[0];
+  }
+}
+
 async function loadAll(): Promise<GeoData> {
   const f = GEO_FILES;
-  const [vecinales, callesTierra, callesPav, salud, cobertura, escuelas, seguridad, verdes, agua] = await Promise.all([
+  const [vecinales, callesTierra, callesPav, salud, cobertura, escuelas, seguridad, verdes, agua, redesBounds] = await Promise.all([
     fetchGeoJSON<VecinalCollection>(`${GEO_BASE}${f.vecinales}`),
     fetchGeoJSON(`${GEO_BASE}${f.callesTierra}`),
     fetchGeoJSON(`${GEO_BASE}${f.callesPav}`),
@@ -76,9 +89,11 @@ async function loadAll(): Promise<GeoData> {
     fetchGeoJSON(`${GEO_BASE}${f.seguridad}`),
     fetchGeoJSON(`${GEO_BASE}${f.verdes}`),
     fetchGeoJSON(`${GEO_BASE}${f.agua}`),
+    fetchJSON<RedesBounds>(`${GEO_BASE}${f.redesBounds}`),
   ]);
   normalizeVecinales(vecinales);
-  return { vecinales, callesTierra, callesPav, salud, cobertura, escuelas, seguridad, verdes, agua };
+  normalizeSeguridad(seguridad);
+  return { vecinales, callesTierra, callesPav, salud, cobertura, escuelas, seguridad, verdes, agua, redesBounds };
 }
 
 /* ------------------------------------------------------- map layer setup */
@@ -97,10 +112,16 @@ const LAYER_GROUPS: Record<OverlayId, string[]> = {
   seguridad: ['seguridad-circle', 'seguridad-label'],
   verdes: ['verdes-fill', 'verdes-line'],
   agua: ['agua-line'],
+  red_agua: ['red_agua-raster'],
+  red_cloacas: ['red_cloacas-raster'],
+  red_gas: ['red_gas-raster'],
+  red_luminarias: ['red_luminarias-raster'],
   relevamiento: ['relevamiento-halo', 'relevamiento-circles'],
 };
 
 const NONE_ID = '__none__';
+/** `highway` values of the official street layers that count as avenues in the paved network. */
+const MAJOR_HIGHWAYS = ['Avenida', 'Boulevard', 'Diagonal', 'trunk', 'motorway', 'secondary'];
 
 function buildStyle(): StyleSpecification {
   const sources: StyleSpecification['sources'] = {};
@@ -143,6 +164,10 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
   add('salud', d.salud);
   add('seguridad', d.seguridad);
   add('relevamiento', reportesToGeoJSON(reportes) as unknown as FeatureCollection);
+  // Official utility networks: transparent PNGs georeferenced by their WGS84 corners [NW, NE, SE, SW].
+  for (const r of REDES) {
+    map.addSource(r.id, { type: 'image', url: `${GEO_BASE}${r.file}`, coordinates: d.redesBounds.coordinates });
+  }
 
   const label = (source: string, id: string): LayerSpecification => ({
     id,
@@ -152,12 +177,12 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
     layout: {
       'text-field': ['get', 'nombre'],
       'text-font': FONT,
-      'text-size': 10.5,
+      'text-size': 12,
       'text-offset': [0, 0.9],
       'text-anchor': 'top',
       'text-optional': true,
     },
-    paint: { 'text-color': '#e2e8f0', 'text-halo-color': '#0b0f14', 'text-halo-width': 1.4 },
+    paint: { 'text-color': '#e2e8f0', 'text-halo-color': '#0b0f14', 'text-halo-width': 1.6 },
   });
 
   const layers: LayerSpecification[] = [
@@ -197,6 +222,16 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
       layout: { visibility: 'none' },
       paint: { 'line-color': '#2dd4bf', 'line-width': 1.4, 'line-opacity': 0.85, 'line-dasharray': [3, 2] },
     },
+    // --- official utility networks (above vecinal fills, below streets, outlines and every point marker)
+    ...REDES.map(
+      (r): LayerSpecification => ({
+        id: `${r.id}-raster`,
+        type: 'raster',
+        source: r.id,
+        layout: { visibility: 'none' },
+        paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
+      }),
+    ),
     // --- vecinal outlines
     {
       id: 'vecinales-line',
@@ -224,19 +259,19 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
       id: 'calles-pav-minor',
       type: 'line',
       source: 'calles-pav',
-      filter: ex(['!', ['in', ['get', 'highway'], ['literal', ['trunk', 'motorway', 'secondary']]]]) as unknown as FilterSpecification,
+      filter: ex(['!', ['in', ['get', 'highway'], ['literal', MAJOR_HIGHWAYS]]]) as unknown as FilterSpecification,
       layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': '#64748b',
-        'line-opacity': 0.55,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.4, 16, 1.8],
+        'line-opacity': 0.6,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 16, 2],
       },
     },
     {
       id: 'calles-pav-major',
       type: 'line',
       source: 'calles-pav',
-      filter: ex(['in', ['get', 'highway'], ['literal', ['trunk', 'motorway', 'secondary']]]) as unknown as FilterSpecification,
+      filter: ex(['in', ['get', 'highway'], ['literal', MAJOR_HIGHWAYS]]) as unknown as FilterSpecification,
       layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': '#64748b',
@@ -250,9 +285,9 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
       source: 'calles-tierra',
       layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': '#1c1003',
-        'line-opacity': 0.65,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.6, 16, 7.5],
+        'line-color': '#150a02',
+        'line-opacity': 0.75,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 8],
       },
     },
     {
@@ -261,8 +296,16 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
       source: 'calles-tierra',
       layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': '#fbbf24',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.3, 16, 4],
+        'line-color': ex([
+          'match',
+          ['get', 'surface'],
+          'tierra_sin_cordon',
+          SURFACE_COLORS.tierra_sin_cordon,
+          'cordon_cuneta',
+          SURFACE_COLORS.cordon_cuneta,
+          '#fbbf24',
+        ]),
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 4.5],
       },
     },
     // --- selection (crisp) + labels
@@ -289,7 +332,7 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
       layout: {
         'text-field': ['get', 'nombre'],
         'text-font': FONT,
-        'text-size': ['interpolate', ['linear'], ['zoom'], 12.8, 9, 16, 13],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12.8, 11, 16, 14],
         'text-max-width': 7,
       },
       paint: { 'text-color': '#e2e8f0', 'text-halo-color': '#0b0f14', 'text-halo-width': 1.5, 'text-opacity': 0.9 },
@@ -327,12 +370,27 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
       layout: { visibility: 'none' },
       paint: {
         'circle-color': ex(['match', ['get', 'tipo'], 'police', '#818cf8', '#f97316']),
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 5, 16, 9],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 6.5, 16, 11],
         'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 1.8,
+        'circle-stroke-width': 2,
       },
     },
-    label('seguridad', 'seguridad-label'),
+    {
+      id: 'seguridad-label',
+      type: 'symbol',
+      source: 'seguridad',
+      minzoom: 11.5,
+      layout: {
+        'text-field': ['get', 'etiqueta'],
+        'text-font': FONT,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 11, 16, 14],
+        'text-offset': [0, 1.1],
+        'text-anchor': 'top',
+        'text-max-width': 9,
+        'text-optional': true,
+      },
+      paint: { 'text-color': '#e2e8f0', 'text-halo-color': '#0b0f14', 'text-halo-width': 1.8 },
+    },
     // --- relevamiento
     {
       id: 'relevamiento-halo',
@@ -392,16 +450,6 @@ function defaultLayers(lens: MapaLensId): Record<OverlayId, boolean> {
   return Object.fromEntries(OVERLAYS.map((o) => [o.id, on.has(o.id)])) as Record<OverlayId, boolean>;
 }
 
-const SURFACE_LABEL: Record<string, string> = {
-  unpaved: 'sin pavimentar',
-  dirt: 'tierra',
-  ground: 'tierra',
-  mud: 'tierra',
-  sand: 'tierra',
-  gravel: 'ripio',
-  fine_gravel: 'ripio',
-  compacted: 'ripio',
-};
 
 const POI_TIPO_LABEL: Record<string, string> = {
   escuela: 'Escuela',
@@ -411,7 +459,42 @@ const POI_TIPO_LABEL: Record<string, string> = {
   fire_station: 'Bomberos',
 };
 
-const INTERACTIVE = ['relevamiento-circles', 'calles-tierra', 'seguridad-circle', 'salud-circle', 'escuelas-circle'];
+/** Point markers come first so a nearby street never steals the click from a comisaría, school or report. */
+const INTERACTIVE = ['relevamiento-circles', 'seguridad-circle', 'salud-circle', 'escuelas-circle', 'calles-tierra'];
+
+const SURFACE_TIPO: Record<string, { label: string; color: string }> = {
+  tierra_sin_cordon: { label: 'Tierra sin cordón', color: SURFACE_COLORS.tierra_sin_cordon },
+  cordon_cuneta: { label: 'Cordón cuneta sin pavimento', color: SURFACE_COLORS.cordon_cuneta },
+};
+
+const isTrue = (v: unknown) => v === true || v === 'true' || v === 1;
+
+function servicePill(label: string, on: boolean, color: string): string {
+  const tone = on ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-100' : 'border-red-400/50 bg-red-500/15 text-red-100';
+  return `<span class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${tone}"><span class="inline-block w-2 h-2 rounded-full" style="background:${color}"></span>${esc(label)}: ${on ? 'Sí' : 'Sin red'}</span>`;
+}
+
+/** Popup for one official unpaved street block, including which utility networks reach it. */
+function unpavedPopupHtml(p: Record<string, unknown>): string {
+  const surface = String(p.surface ?? '');
+  const tipo = SURFACE_TIPO[surface] ?? { label: 'Sin pavimentar', color: '#fbbf24' };
+  const km = typeof p.km === 'number' ? p.km : Number(p.km);
+  const pills = REDES.map((r) => servicePill(r.corto, isTrue(p[r.flag]), r.color)).join('');
+  return `<div class="text-sm font-semibold text-slate-50 leading-snug">${esc(p.nombre || 'Calle sin nombre')}</div>
+    <div class="mt-1.5 text-[13px] text-slate-200 flex items-center gap-1.5"><span class="inline-block w-4 h-1 rounded-full" style="background:${tipo.color}"></span><span class="font-semibold" style="color:${tipo.color}">${esc(tipo.label)}</span></div>
+    <div class="mt-0.5 text-[13px] text-slate-200">Largo del tramo: <span class="font-mono-num font-semibold text-slate-50">${Number.isFinite(km) ? fmtNum(km * 1000, 0) + ' m (' + fmtNum(km, 3) + ' km)' : '—'}</span></div>
+    <div class="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-300">Servicios en esta cuadra</div>
+    <div class="mt-1 flex flex-wrap gap-1">${pills}</div>
+    <div class="mt-2 text-xs text-slate-300">Fuente: SIG Municipal de Río Cuarto + IDECOR</div>`;
+}
+
+function poiPopupHtml(p: Record<string, unknown>): string {
+  const dir = p.direccion ? `<div class="mt-0.5 text-[13px] text-slate-200">${esc(p.direccion)}</div>` : '';
+  return `<div class="text-sm font-semibold text-slate-50 leading-snug">${esc(p.nombre)}</div>
+    <div class="mt-0.5 text-[13px] text-indigo-200">${esc(POI_TIPO_LABEL[String(p.tipo)] ?? p.tipo)}</div>
+    ${dir}
+    <div class="mt-1.5 text-xs text-slate-300">Fuente: ${esc(p.fuente ?? 'IDECOR')}</div>`;
+}
 
 type Draft = { initial: Partial<ReporteTerritorial> & { lat: number; lng: number }; editing: boolean };
 
@@ -470,6 +553,9 @@ export default function MapaApp() {
       seguridad: data.seguridad.features.length,
       policia: cnt(data.seguridad, 'police'),
       bomberos: cnt(data.seguridad, 'fire_station'),
+      tramosSinPav: data.callesTierra.features.length,
+      tramosTierra: data.callesTierra.features.filter((f) => f.properties?.surface === 'tierra_sin_cordon').length,
+      tramosCordon: data.callesTierra.features.filter((f) => f.properties?.surface === 'cordon_cuneta').length,
     };
   }, [data]);
 
@@ -518,7 +604,7 @@ export default function MapaApp() {
       ],
       {
         padding: desktop
-          ? { top: 80, bottom: 60, left: 340, right: 380 }
+          ? { top: 80, bottom: 60, left: 360, right: 400 }
           : { top: 70, bottom: Math.round(h * 0.55) + 10, left: 24, right: 24 },
         maxZoom: 15.5,
         duration: 900,
@@ -677,9 +763,9 @@ export default function MapaApp() {
       let html = '';
       if (hit) {
         const p = hit.properties ?? {};
-        if (hit.layer.id === 'relevamiento-circles') html = `<div class="font-semibold">${esc(p.titulo)}</div><div class="text-slate-400">${esc(p.vecinalNombre ?? 'Sin vecinal')} · severidad ${esc(p.severidad)}</div>`;
-        else if (hit.layer.id === 'calles-tierra') html = `<div class="font-semibold">${esc(p.nombre || 'Calle sin nombre')}</div><div class="text-slate-400">Click para ver detalle</div>`;
-        else html = `<div class="font-semibold">${esc(p.nombre)}</div><div class="text-slate-400">${esc(POI_TIPO_LABEL[p.tipo] ?? p.tipo)}</div>`;
+        if (hit.layer.id === 'relevamiento-circles') html = `<div class="font-semibold">${esc(p.titulo)}</div><div class="text-slate-300">${esc(p.vecinalNombre ?? 'Sin vecinal')} · severidad ${esc(p.severidad)}</div>`;
+        else if (hit.layer.id === 'calles-tierra') html = `<div class="font-semibold">${esc(p.nombre || 'Calle sin nombre')}</div><div class="text-slate-300">${esc(SURFACE_TIPO[String(p.surface)]?.label ?? 'Sin pavimentar')} · clic para ver servicios</div>`;
+        else html = `<div class="font-semibold">${esc(p.nombre)}</div><div class="text-slate-300">${esc(POI_TIPO_LABEL[p.tipo] ?? p.tipo)}${p.direccion ? ' · ' + esc(p.direccion) : ''}</div>`;
       } else if (vec) {
         const v = L.vecinales.find((x) => x.properties.id === vec.properties.id);
         if (v) {
@@ -692,7 +778,7 @@ export default function MapaApp() {
           } else {
             line = `Reportes propios: <span class="font-mono-num text-slate-100">${nRep}</span>`;
           }
-          html = `<div class="font-semibold">${esc(v.properties.nombre)}</div><div class="text-slate-400">${line}</div>`;
+          html = `<div class="font-semibold">${esc(v.properties.nombre)}</div><div class="text-slate-300">${line}</div>`;
         }
       }
       const tip = tooltipRef.current;
@@ -727,20 +813,8 @@ export default function MapaApp() {
           L.onSelectReporte(String(p.id));
           return;
         }
-        let html: string;
-        if (hit.layer.id === 'calles-tierra') {
-          const surface = String(p.surface ?? '');
-          const km = typeof p.km === 'number' ? p.km : Number(p.km);
-          html = `<div class="text-[13px] font-semibold text-slate-50">${esc(p.nombre || 'Calle sin nombre')}</div>
-            <div class="mt-1 text-[11.5px] text-slate-300">Superficie: <span class="text-amber-300 font-semibold">${esc(SURFACE_LABEL[surface] ?? 'sin pavimentar')}</span> <span class="font-mono-num text-slate-500">(${esc(surface || 'sin dato')})</span></div>
-            <div class="text-[11.5px] text-slate-300">Largo del tramo: <span class="font-mono-num text-slate-100">${Number.isFinite(km) ? fmtNum(km, 3) : '—'} km</span></div>
-            <div class="mt-1 text-[10px] text-slate-500">Fuente: OpenStreetMap</div>`;
-        } else {
-          html = `<div class="text-[13px] font-semibold text-slate-50">${esc(p.nombre)}</div>
-            <div class="text-[11.5px] text-slate-300">${esc(POI_TIPO_LABEL[p.tipo] ?? p.tipo)}</div>
-            <div class="mt-1 text-[10px] text-slate-500">Fuente: ${esc(p.fuente ?? 'IDECOR')}</div>`;
-        }
-        popupRef.current = new maplibregl.Popup({ closeButton: true, maxWidth: '260px', offset: 10 }).setLngLat(e.lngLat).setHTML(html).addTo(map);
+        const html = hit.layer.id === 'calles-tierra' ? unpavedPopupHtml(p) : poiPopupHtml(p);
+        popupRef.current = new maplibregl.Popup({ closeButton: true, maxWidth: '320px', offset: 10 }).setLngLat(e.lngLat).setHTML(html).addTo(map);
         return;
       }
       const vec = map.queryRenderedFeatures(e.point, { layers: ['vecinales-fill'] })[0];
@@ -885,9 +959,9 @@ export default function MapaApp() {
   };
 
   /* ---- layout insets so floating controls never overlap open panels */
-  const leftInset = isDesktop && dockOpen ? 324 : 60;
-  const rightInset = isDesktop && inspectorOpen ? 364 : 60;
-  const cameraRight = isDesktop && inspectorOpen ? 364 : 12;
+  const leftInset = isDesktop && dockOpen ? 344 : 60;
+  const rightInset = isDesktop && inspectorOpen ? 384 : 60;
+  const cameraRight = isDesktop && inspectorOpen ? 384 : 12;
 
   const btnCls =
     'w-9 h-9 inline-flex items-center justify-center rounded-lg bg-[#0d1219]/90 backdrop-blur-md border border-slate-700/80 text-slate-200 shadow-lg hover:bg-slate-800/90 transition-colors';
@@ -900,7 +974,7 @@ export default function MapaApp() {
       {/* hover tooltip (updated imperatively, no re-render per mouse move) */}
       <div
         ref={tooltipRef}
-        className="pointer-events-none absolute left-0 top-0 z-30 hidden max-w-[240px] rounded-lg border border-slate-700/80 bg-[#0d1219]/95 px-2.5 py-1.5 text-[11.5px] leading-snug text-slate-200 shadow-xl backdrop-blur-md"
+        className="pointer-events-none absolute left-0 top-0 z-30 hidden max-w-[240px] rounded-lg border border-slate-700/80 bg-[#0d1219]/95 px-2.5 py-1.5 text-[13px] leading-snug text-slate-200 shadow-xl backdrop-blur-md"
       />
 
       {/* top action bar */}
@@ -910,7 +984,7 @@ export default function MapaApp() {
       >
         <button
           onClick={() => (pinMode ? (setPinMode(false), setPinHint(null)) : startPin(null))}
-          className={`pointer-events-auto h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border text-xs font-semibold shadow-lg backdrop-blur-md transition-colors ${
+          className={`pointer-events-auto h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border text-[13px] font-semibold shadow-lg backdrop-blur-md transition-colors ${
             pinMode
               ? 'bg-red-500/20 border-red-400/60 text-red-100 hover:bg-red-500/30'
               : 'bg-sky-500/90 border-sky-300/60 text-slate-950 hover:bg-sky-400'
@@ -929,7 +1003,7 @@ export default function MapaApp() {
               aria-checked={basemap === b.id}
               onClick={() => setBasemap(b.id)}
               title={b.label}
-              className={`h-8 px-2.5 rounded-md text-[11px] font-medium transition-colors ${
+              className={`h-8 px-2.5 rounded-md text-xs font-medium transition-colors ${
                 basemap === b.id ? 'bg-slate-100 text-slate-900' : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
@@ -945,14 +1019,14 @@ export default function MapaApp() {
           className="pointer-events-none absolute z-20 flex justify-center"
           style={{ left: leftInset, right: isDesktop ? rightInset + 52 : rightInset, top: 60 }}
         >
-          <div className="pointer-events-auto max-w-md rounded-lg border border-sky-400/50 bg-[#0d1219]/95 backdrop-blur-md px-3 py-2 shadow-xl text-xs text-slate-200 flex items-center gap-2.5">
+          <div className="pointer-events-auto max-w-md rounded-lg border border-sky-400/50 bg-[#0d1219]/95 backdrop-blur-md px-3 py-2 shadow-xl text-[13px] text-slate-200 flex items-center gap-2.5">
             <Crosshair className="w-4 h-4 text-sky-400 shrink-0" />
             <span className="leading-snug">
-              Hacé clic en el mapa para ubicar el problema{pinHint ? <> en <b className="text-white">{pinHint.properties.nombre}</b></> : ''}. <span className="text-slate-500">Esc para cancelar.</span>
+              Hacé clic en el mapa para ubicar el problema{pinHint ? <> en <b className="text-white">{pinHint.properties.nombre}</b></> : ''}. <span className="text-slate-300">Esc para cancelar.</span>
             </span>
             {pinHint && (
               <button
-                className="shrink-0 px-2 py-1 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-100 text-[11px] font-medium hover:bg-sky-500/30"
+                className="shrink-0 px-2 py-1 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-100 text-xs font-medium hover:bg-sky-500/30"
                 onClick={() => live.current.onPin(pinHint.properties.centroid[0], pinHint.properties.centroid[1])}
               >
                 Usar el centro
@@ -971,7 +1045,7 @@ export default function MapaApp() {
           <Minus className="w-4 h-4" />
         </button>
         <button
-          className={`${btnCls} text-[11px] font-bold font-mono-num ${is3D ? '!bg-sky-500/25 !border-sky-400/60 !text-sky-100' : ''}`}
+          className={`${btnCls} text-xs font-bold font-mono-num ${is3D ? '!bg-sky-500/25 !border-sky-400/60 !text-sky-100' : ''}`}
           onClick={() => setIs3D((v) => !v)}
           aria-pressed={is3D}
           aria-label="Alternar vista 2D / 3D"
@@ -1012,13 +1086,13 @@ export default function MapaApp() {
         onSelectReporte={(r) => selectReporte(r, true)}
       />
 
-      <Legend lens={lens} metric={metric} counts={counts} style={{ left: isDesktop && dockOpen ? 324 : 12 }} />
+      <Legend lens={lens} metric={metric} counts={counts} layers={layers} style={{ left: isDesktop && dockOpen ? 344 : 12 }} />
 
       {/* report detail card */}
       {detalle && (
         <div
           className="pointer-events-none absolute z-30 flex justify-center bottom-3 md:bottom-12"
-          style={{ left: isDesktop && dockOpen ? 540 : 12, right: isDesktop && inspectorOpen ? 364 : 12 }}
+          style={{ left: isDesktop && dockOpen ? 560 : 12, right: isDesktop && inspectorOpen ? 384 : 12 }}
         >
           <div className="pointer-events-auto">
             <ReporteDetalle
@@ -1047,7 +1121,7 @@ export default function MapaApp() {
       {/* loading / error overlays */}
       {!layersReady && !loadError && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#0b0f14]/70 pointer-events-none">
-          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0d1219] px-3 py-2 text-xs text-slate-300">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0d1219] px-3 py-2 text-[13px] text-slate-300">
             <Loader2 className="w-4 h-4 animate-spin text-sky-400" /> Cargando capas territoriales…
           </div>
         </div>
@@ -1057,10 +1131,10 @@ export default function MapaApp() {
           <div className="max-w-sm rounded-xl border border-red-500/40 bg-[#0d1219] p-4 text-center">
             <AlertTriangle className="w-6 h-6 text-red-400 mx-auto mb-2" />
             <div className="text-sm font-semibold text-slate-100">No se pudieron cargar las capas del mapa</div>
-            <p className="mt-1 text-xs text-slate-400 break-words">{loadError}</p>
+            <p className="mt-1 text-[13px] text-slate-300 break-words">{loadError}</p>
             <button
               onClick={() => setReloadKey((k) => k + 1)}
-              className="mt-3 px-3 py-1.5 rounded-md bg-sky-500 text-slate-950 text-xs font-semibold hover:bg-sky-400"
+              className="mt-3 px-3 py-1.5 rounded-md bg-sky-500 text-slate-950 text-[13px] font-semibold hover:bg-sky-400"
             >
               Reintentar
             </button>

@@ -40,7 +40,7 @@ export default function PresupuestoApp() {
       <div className="max-w-xl mx-auto px-6 py-16 text-center">
         <AlertTriangle className="w-8 h-8 text-rose-400 mx-auto mb-3" />
         <h2 className="text-base font-semibold text-slate-100 mb-1">No se pudieron cargar los datos del presupuesto</h2>
-        <p className="text-sm text-slate-400">
+        <p className="text-[15px] text-slate-300">
           Error: <span className="font-mono-num">{error}</span>. Verificá que <span className="font-mono-num">data/presupuesto_web.json</span> esté disponible.
         </p>
       </div>
@@ -49,7 +49,7 @@ export default function PresupuestoApp() {
 
   if (!data) {
     return (
-      <div className="flex items-center justify-center gap-2.5 py-24 text-sm text-slate-400">
+      <div className="flex items-center justify-center gap-2.5 py-24 text-[15px] text-slate-300">
         <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
         Cargando presupuesto municipal 2026…
       </div>
@@ -59,14 +59,14 @@ export default function PresupuestoApp() {
   return (
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
       <header className="mb-5">
-        <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-sky-400 font-medium mb-1.5">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-sky-400 font-medium mb-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           Módulo 1 · {data.metadata.ordenanza} · corte {data.metadata.corte_ejecucion}
         </div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
           Presupuesto Municipal {data.metadata.ejercicio} y Simulador de Autosuficiencia
         </h1>
-        <p className="text-sm text-slate-400 mt-1 max-w-3xl leading-relaxed">
+        <p className="text-[15px] text-slate-300 mt-1 max-w-3xl leading-relaxed">
           {data.metadata.municipio}. Auditoría de la ejecución al 3T y simulación de cuánta obra pública puede financiar
           el Municipio con recursos propios.
         </p>
@@ -75,7 +75,7 @@ export default function PresupuestoApp() {
       <nav
         role="tablist"
         aria-label="Secciones del presupuesto"
-        className="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-800/90 bg-[#10161f] p-1"
+        className="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-700/80 bg-[#111824] p-1"
       >
         {TABS.map((t) => {
           const Icon = t.icon;
@@ -87,10 +87,10 @@ export default function PresupuestoApp() {
               type="button"
               aria-selected={active}
               onClick={() => setTab(t.id)}
-              className={`flex-1 min-w-fit inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              className={`flex-1 min-w-fit inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[15px] font-medium transition-colors ${
                 active
                   ? 'bg-sky-400/15 text-sky-300 border border-sky-400/30'
-                  : 'text-slate-400 border border-transparent hover:text-slate-200 hover:bg-slate-800/50'
+                  : 'text-slate-300 border border-transparent hover:text-slate-100 hover:bg-slate-800/50'
               }`}
             >
               <Icon className="w-4 h-4" />

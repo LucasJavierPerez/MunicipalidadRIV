@@ -27,6 +27,39 @@ export const GEO_FILES = {
   seguridad: 'seguridad_comisarias_bomberos.geojson',
   verdes: 'espacios_verdes.geojson',
   agua: 'cursos_agua.geojson',
+  redesBounds: 'redes_bounds.json',
+} as const;
+
+/** Official utility network rasters (SIG Municipal / EMOS). Georeferenced with redes_bounds.json. */
+export type RedId = 'red_agua' | 'red_cloacas' | 'red_gas' | 'red_luminarias';
+
+export interface RedDef {
+  id: RedId;
+  label: string;
+  /** Short name used in pills and bars. */
+  corto: string;
+  file: string;
+  color: string;
+  /** Property name in calles_sin_pavimentar.geojson (boolean flag per block). */
+  flag: 'agua' | 'cloacas' | 'gas' | 'luz';
+  /** Property name in vecinales_indicadores.geojson (coverage %). */
+  prop: 'pct_agua' | 'pct_cloacas' | 'pct_gas' | 'pct_luminarias';
+}
+
+export const REDES: RedDef[] = [
+  { id: 'red_agua', label: 'Agua potable (EMOS)', corto: 'Agua', file: 'red_agua.png', color: '#22d3ee', flag: 'agua', prop: 'pct_agua' },
+  { id: 'red_cloacas', label: 'Cloacas (EMOS)', corto: 'Cloacas', file: 'red_cloacas.png', color: '#a78bfa', flag: 'cloacas', prop: 'pct_cloacas' },
+  { id: 'red_gas', label: 'Gas natural', corto: 'Gas', file: 'red_gas.png', color: '#facc15', flag: 'gas', prop: 'pct_gas' },
+  { id: 'red_luminarias', label: 'Alumbrado público (luminarias)', corto: 'Luz', file: 'red_luminarias.png', color: '#fb923c', flag: 'luz', prop: 'pct_luminarias' },
+];
+
+export const REDES_IDS: RedId[] = REDES.map((r) => r.id);
+
+/** Colors of the two kinds of unpaved block (SIG Municipal). */
+export const SURFACE_COLORS = {
+  tierra_sin_cordon: '#f97316',
+  cordon_cuneta: '#eab308',
+  pavimento: '#94a3b8',
 } as const;
 
 /* ------------------------------------------------------------- overlays */
@@ -40,6 +73,7 @@ export type OverlayId =
   | 'seguridad'
   | 'verdes'
   | 'agua'
+  | RedId
   | 'relevamiento';
 
 export interface OverlayDef {
@@ -47,11 +81,13 @@ export interface OverlayDef {
   label: string;
   color: string;
   shape: 'line' | 'dot' | 'area';
+  /** Overlays in the 'redes' group are rendered under "Redes Oficiales (SIG Municipal)" in the dock. */
+  group?: 'redes';
 }
 
 export const OVERLAYS: OverlayDef[] = [
-  { id: 'calles_tierra', label: 'Calles de tierra', color: '#fbbf24', shape: 'line' },
-  { id: 'calles_principales', label: 'Calles pavimentadas y principales', color: '#94a3b8', shape: 'line' },
+  { id: 'calles_tierra', label: 'Calles sin pavimentar (2.470 tramos)', color: SURFACE_COLORS.tierra_sin_cordon, shape: 'line' },
+  { id: 'calles_principales', label: 'Calles pavimentadas (3.400 tramos)', color: '#94a3b8', shape: 'line' },
   { id: 'salud', label: 'Dispensarios y centros de salud', color: '#2dd4bf', shape: 'dot' },
   { id: 'cobertura', label: 'Cobertura de dispensarios', color: '#2dd4bf', shape: 'area' },
   { id: 'escuelas', label: 'Escuelas', color: '#60a5fa', shape: 'dot' },
@@ -59,6 +95,7 @@ export const OVERLAYS: OverlayDef[] = [
   { id: 'verdes', label: 'Espacios verdes', color: '#34d399', shape: 'area' },
   { id: 'agua', label: 'Río Cuarto y cursos de agua', color: '#38bdf8', shape: 'line' },
   { id: 'relevamiento', label: 'Relevamiento propio', color: '#f87171', shape: 'dot' },
+  ...REDES.map((r): OverlayDef => ({ id: r.id, label: r.label, color: r.color, shape: 'line', group: 'redes' })),
 ];
 
 /* ---------------------------------------------------------------- lenses */
@@ -76,6 +113,8 @@ export interface MetricDef {
   sentido: 'mayor_peor' | 'mayor_mejor';
   /** Last stop is a cap: values above it share the final color. */
   topeLegend?: boolean;
+  /** Reading hint shown under the legend gradient. */
+  leyenda?: string;
 }
 
 export interface LensDef {
@@ -89,6 +128,15 @@ export interface LensDef {
 
 export const NO_DATA_COLOR = '#475569';
 
+/** Low coverage = red, full coverage = teal. */
+const COVERAGE_RAMP: ColorStop[] = [
+  [0, '#b91c1c'],
+  [40, '#ea580c'],
+  [70, '#eab308'],
+  [90, '#65a30d'],
+  [100, '#0d9488'],
+];
+
 const RAMP_GAP = (max: number): ColorStop[] => [
   [0, '#0d9488'],
   [max * 0.25, '#65a30d'],
@@ -101,15 +149,16 @@ export const LENSES: LensDef[] = [
   {
     id: 'brecha_integral',
     nombre: 'Brecha Territorial',
-    descripcion: 'Índice 0–100 derivado de brechas físicas verificables: calles de tierra, salud, distancia a comisaría y verde.',
-    fuente: 'IDECOR + OSM',
+    descripcion:
+      'Índice 0–100 con pesos: 30 vial, 40 servicios básicos (agua, cloacas, gas, luz), 12 salud, 10 seguridad y 8 espacio verde.',
+    fuente: 'SIG Municipal + IDECOR',
     overlays: ['agua'],
     metricas: [
       {
         id: 'brecha',
         label: 'Índice de brecha',
         prop: 'indice_brecha',
-        stops: RAMP_GAP(60),
+        stops: RAMP_GAP(75),
         unidad: 'pts',
         decimales: 1,
         sentido: 'mayor_peor',
@@ -117,15 +166,49 @@ export const LENSES: LensDef[] = [
     ],
   },
   {
+    id: 'servicios_basicos',
+    nombre: 'Agua, Cloacas, Gas y Luz',
+    descripcion:
+      'Déficit promedio de servicios por vecinal (0–100 %) y redes oficiales de agua, cloacas, gas y alumbrado público superpuestas al mapa.',
+    fuente: 'SIG Municipal',
+    overlays: [...REDES_IDS],
+    metricas: [
+      {
+        id: 'deficit',
+        label: 'Déficit de servicios',
+        prop: 'deficit_servicios_pct',
+        stops: RAMP_GAP(60),
+        unidad: '%',
+        decimales: 1,
+        sentido: 'mayor_peor',
+        topeLegend: true,
+        leyenda: 'Rojo oscuro = mayor déficit promedio de agua, cloacas, gas y luz',
+      },
+      ...REDES.map(
+        (r): MetricDef => ({
+          id: r.id,
+          label: `Cobertura de ${r.corto.toLowerCase()}`,
+          prop: r.prop,
+          stops: COVERAGE_RAMP,
+          unidad: '%',
+          decimales: 1,
+          sentido: 'mayor_mejor',
+          leyenda: 'Rojo = poca cobertura · turquesa = cobertura total',
+        }),
+      ),
+    ],
+  },
+  {
     id: 'estado_vial',
-    nombre: 'Calles y Pavimento',
-    descripcion: 'Calles de tierra, ripio y sin pavimentar (504 tramos) sobre la red pavimentada.',
-    fuente: 'OpenStreetMap',
+    nombre: 'Calles de Tierra y Pavimento',
+    descripcion:
+      '2.470 tramos sin pavimentar (1.903 tierra sin cordón, 567 con cordón cuneta) sobre 3.400 tramos pavimentados. Clic en una calle para ver sus servicios.',
+    fuente: 'SIG Municipal + IDECOR',
     overlays: ['calles_tierra', 'calles_principales'],
     metricas: [
       {
         id: 'km',
-        label: 'Km de tierra / ripio',
+        label: 'Km sin pavimentar',
         prop: 'calles_km_tierra_ripio',
         stops: [
           [0, '#334155'],
@@ -176,8 +259,9 @@ export const LENSES: LensDef[] = [
   {
     id: 'seguridad_cobertura',
     nombre: 'Seguridad y Comisarías',
-    descripcion: 'Distancia a la comisaría más cercana, bomberos y reportes de delincuencia cargados.',
-    fuente: 'OSM + Relevamiento',
+    descripcion:
+      'Distancia a la comisaría más cercana, las 9 comisarías y dependencias policiales, bomberos y reportes de delincuencia cargados.',
+    fuente: 'Policía de Córdoba + OSM',
     overlays: ['seguridad', 'relevamiento'],
     metricas: [
       {

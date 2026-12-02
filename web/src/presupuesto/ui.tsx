@@ -8,7 +8,7 @@ export const COLORS = {
   slate: '#64748b',
   slateLight: '#94a3b8',
   grid: '#1e293b',
-  tick: '#94a3b8',
+  tick: '#cbd5e1',
 } as const;
 
 export type Tone = 'sky' | 'emerald' | 'amber' | 'rose' | 'slate';
@@ -42,7 +42,7 @@ const BORDER_TONE: Record<Tone, string> = {
   emerald: 'border-emerald-400/30',
   amber: 'border-amber-400/30',
   rose: 'border-rose-400/30',
-  slate: 'border-slate-800/90',
+  slate: 'border-slate-700/80',
 };
 
 export const toneText = (t: Tone) => TEXT_TONE[t];
@@ -56,7 +56,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`rounded-xl border border-slate-800/90 bg-[#10161f] ${className}`}>
+    <section className={`rounded-xl border border-slate-700/80 bg-[#111824] ${className}`}>
       {children}
     </section>
   );
@@ -78,8 +78,8 @@ export function SectionTitle({
       <div className="flex items-start gap-2.5 min-w-0">
         {icon && <div className="mt-0.5 text-sky-400 shrink-0">{icon}</div>}
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-slate-100 tracking-tight">{title}</h3>
-          {subtitle && <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{subtitle}</p>}
+          <h3 className="text-[15px] font-semibold text-slate-100 tracking-tight">{title}</h3>
+          {subtitle && <p className="text-[15px] text-slate-300 mt-0.5 leading-relaxed">{subtitle}</p>}
         </div>
       </div>
       {right && <div className="shrink-0">{right}</div>}
@@ -98,7 +98,7 @@ export function Pill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap ${PILL_TONE[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-semibold uppercase tracking-wide whitespace-nowrap ${PILL_TONE[tone]} ${className}`}
     >
       {children}
     </span>
@@ -150,10 +150,10 @@ export function Kpi({
 }) {
   return (
     <div
-      className={`rounded-xl border bg-[#10161f] p-4 flex flex-col gap-1.5 min-w-0 ${BORDER_TONE[tone]} ${className}`}
+      className={`rounded-xl border bg-[#111824] p-5 flex flex-col gap-2 min-w-0 ${BORDER_TONE[tone]} ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] uppercase tracking-wider text-slate-400 font-medium leading-tight">
+        <span className="text-xs uppercase tracking-wider text-slate-300 font-medium leading-tight">
           {label}
         </span>
         {icon && <span className={`${TEXT_TONE[tone]} shrink-0`}>{icon}</span>}
@@ -161,7 +161,7 @@ export function Kpi({
       <div className={`font-mono-num text-2xl font-semibold leading-tight ${TEXT_TONE[tone]}`}>
         {value}
       </div>
-      {sub && <div className="text-xs text-slate-400 leading-snug">{sub}</div>}
+      {sub && <div className="text-[13px] text-slate-300 leading-relaxed">{sub}</div>}
       {footer}
     </div>
   );
@@ -190,16 +190,16 @@ export function ChartTooltip({
   if (!active || !payload || payload.length === 0) return null;
   const title = label !== undefined ? String(label) : '';
   return (
-    <div className="rounded-lg border border-slate-700/80 bg-[#0b0f14]/95 px-3 py-2 shadow-xl backdrop-blur text-xs max-w-[280px]">
+    <div className="rounded-lg border border-slate-700/80 bg-[#0b0f14]/95 px-3 py-2 shadow-xl backdrop-blur text-[13px] max-w-[280px]">
       {title && (
-        <div className="text-slate-200 font-medium mb-1.5 leading-snug">
+        <div className="text-slate-100 font-medium mb-1.5 leading-snug">
           {labelFmt ? labelFmt(title) : title}
         </div>
       )}
       <div className="space-y-1">
         {payload.map((p, i) => (
           <div key={i} className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-1.5 text-slate-400">
+            <span className="flex items-center gap-1.5 text-slate-300">
               <span className="w-2 h-2 rounded-sm" style={{ background: p.color }} />
               {String(p.name ?? '')}
             </span>
@@ -233,7 +233,7 @@ export function Callout({
   };
   return (
     <div
-      className={`flex gap-2.5 rounded-lg border px-3.5 py-3 text-xs leading-relaxed text-slate-300 ${bg[tone]} ${BORDER_TONE[tone]} ${className}`}
+      className={`flex gap-2.5 rounded-lg border px-3.5 py-3 text-[14px] leading-relaxed text-slate-300 ${bg[tone]} ${BORDER_TONE[tone]} ${className}`}
     >
       {icon && <span className={`${TEXT_TONE[tone]} mt-0.5 shrink-0`}>{icon}</span>}
       <div className="min-w-0">{children}</div>

@@ -117,3 +117,23 @@ export async function fetchGeoJSON<T extends FeatureCollection>(url: string): Pr
   if (!res.ok) throw new Error(`No se pudo cargar ${url} (${res.status})`);
   return (await res.json()) as T;
 }
+
+/** Corner coordinates for MapLibre `image` sources: [NW, NE, SE, SW] in WGS84 [lng, lat]. */
+export type ImageCoordinates = [[number, number], [number, number], [number, number], [number, number]];
+
+export interface RedesBounds {
+  zoom: number;
+  width: number;
+  height: number;
+  west: number;
+  east: number;
+  north: number;
+  south: number;
+  coordinates: ImageCoordinates;
+}
+
+export async function fetchJSON<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`No se pudo cargar ${url} (${res.status})`);
+  return (await res.json()) as T;
+}

@@ -57,7 +57,7 @@ function IncisoTick({ x = 0, y = 0, payload }: TickProps) {
   const bold = key === '04' || key === '03';
   return (
     <g transform={`translate(${x},${y})`}>
-      <text x={-6} y={0} dy={4} textAnchor="end" fill={color} fontSize={11} fontWeight={bold ? 700 : 400}>
+      <text x={-6} y={0} dy={4} textAnchor="end" fill={color} fontSize={12} fontWeight={bold ? 700 : 400}>
         {text}
       </text>
     </g>
@@ -119,7 +119,7 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
           sub={
             <>
               Neto sin figurativos:{' '}
-              <span className="font-mono-num text-slate-200">{fmtM(sb.presupuesto_neto_vigente)}</span>
+              <span className="font-mono-num text-slate-100">{fmtM(sb.presupuesto_neto_vigente)}</span>
               <br />
               Original {fmtM(t.original)} ({fmtPctSigned(((t.modificado - t.original) / t.original) * 100)})
             </>
@@ -132,7 +132,7 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
           value={fmtM(t.ejecutado_3t)}
           sub={
             <>
-              <span className="font-mono-num text-slate-200">{fmtPct(pctEjec)}</span> del vigente · 75% del año
+              <span className="font-mono-num text-slate-100">{fmtPct(pctEjec)}</span> del vigente · 75% del año
               transcurrido
             </>
           }
@@ -144,7 +144,7 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
           value={fmtM(obraEjec)}
           sub={
             <>
-              <span className="font-mono-num text-slate-200">{fmtPct(obraPctGasto)}</span> del gasto ejecutado ·
+              <span className="font-mono-num text-slate-100">{fmtPct(obraPctGasto)}</span> del gasto ejecutado ·
               original {fmtM(obraOriginal)}{' '}
               <span className="font-mono-num text-rose-400 font-semibold">({fmtPctSigned(obraCutPct)} recorte)</span>
             </>
@@ -170,7 +170,7 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
           value={fmtPct(d.autonomia_fiscal_pct, 0)}
           sub={
             <>
-              Calificación <span className="text-slate-200">{d.calificacion_largo_plazo}</span>
+              Calificación <span className="text-slate-100">{d.calificacion_largo_plazo}</span>
             </>
           }
         />
@@ -184,12 +184,12 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
           subtitle="Millones de pesos. El presupuesto se reasignó hacia servicios y se recortó la obra."
         />
         <div className="px-4 sm:px-5 pb-1 flex flex-wrap gap-2">
-          <div className="inline-flex items-center gap-2 rounded-lg border border-rose-400/30 bg-rose-400/5 px-3 py-1.5 text-xs">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-rose-400/30 bg-rose-400/5 px-3 py-1.5 text-[13px]">
             <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
             <span className="text-slate-300">Bienes de Capital</span>
             <span className="font-mono-num font-semibold text-rose-400">{fmtMSigned(cutBienesCapital)}</span>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/5 px-3 py-1.5 text-xs">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/5 px-3 py-1.5 text-[13px]">
             <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
             <span className="text-slate-300">Servicios No Personales</span>
             <span className="font-mono-num font-semibold text-amber-400">{fmtMSigned(upServicios)}</span>
@@ -207,11 +207,11 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
                 <CartesianGrid stroke={COLORS.grid} horizontal={false} />
                 <XAxis
                   type="number"
-                  tick={{ fill: COLORS.tick, fontSize: 11 }}
+                  tick={{ fill: COLORS.tick, fontSize: 12 }}
                   tickFormatter={(v: number) => fmtNum(v)}
                   stroke={COLORS.grid}
                 />
-                <YAxis type="category" dataKey="label" width={172} tick={<IncisoTick />} stroke={COLORS.grid} interval={0} />
+                <YAxis type="category" dataKey="label" width={190} tick={<IncisoTick />} stroke={COLORS.grid} interval={0} />
                 <Tooltip
                   cursor={{ fill: 'rgba(148,163,184,0.06)' }}
                   content={<ChartTooltip fmt={(v) => `$${fmtNum(v)} M`} />}
@@ -240,15 +240,15 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
                 <CartesianGrid stroke={COLORS.grid} horizontal={false} />
                 <XAxis
                   type="number"
-                  tick={{ fill: COLORS.tick, fontSize: 11 }}
+                  tick={{ fill: COLORS.tick, fontSize: 12 }}
                   tickFormatter={(v: number) => fmtNum(v)}
                   stroke={COLORS.grid}
                 />
                 <YAxis
                   type="category"
                   dataKey="label"
-                  width={230}
-                  tick={{ fill: COLORS.tick, fontSize: 11 }}
+                  width={250}
+                  tick={{ fill: COLORS.tick, fontSize: 12 }}
                   stroke={COLORS.grid}
                   interval={0}
                 />
@@ -276,8 +276,8 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
       <div>
         <div className="flex items-center gap-2 mb-3">
           <AlertTriangle className="w-4 h-4 text-rose-400" />
-          <h3 className="text-sm font-semibold text-slate-100">Hallazgos forenses del presupuesto</h3>
-          <span className="text-xs text-slate-500">{data.hallazgos_clave.length} hallazgos</span>
+          <h3 className="text-[15px] font-semibold text-slate-100">Hallazgos forenses del presupuesto</h3>
+          <span className="text-[13px] text-slate-400">{data.hallazgos_clave.length} hallazgos</span>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {data.hallazgos_clave.map((h, idx) => {
@@ -285,19 +285,19 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
             return (
               <article
                 key={h.id}
-                className={`rounded-xl border border-slate-800/90 border-l-4 ${sev.border} bg-[#10161f] p-4 flex flex-col gap-2.5`}
+                className={`rounded-xl border border-slate-700/80 border-l-4 ${sev.border} bg-[#111824] p-4 flex flex-col gap-2.5`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <h4 className="text-sm font-semibold text-slate-100 leading-snug">
-                    <span className="font-mono-num text-slate-500 mr-1.5">{String(idx + 1).padStart(2, '0')}</span>
+                  <h4 className="text-[15px] font-semibold text-slate-100 leading-snug">
+                    <span className="font-mono-num text-slate-400 mr-1.5">{String(idx + 1).padStart(2, '0')}</span>
                     {h.titulo}
                   </h4>
                   <Pill tone={sev.tone}>{sev.label}</Pill>
                 </div>
-                <div className="rounded-md bg-slate-900/70 border border-slate-800 px-3 py-2 font-mono-num text-xs text-slate-200 leading-relaxed">
+                <div className="rounded-md bg-slate-900/70 border border-slate-700/80 px-3 py-2 font-mono-num text-[13px] text-slate-100 leading-relaxed">
                   {h.dato_principal}
                 </div>
-                <p className="text-xs text-slate-400 leading-relaxed">{h.detalle}</p>
+                <p className="text-[15px] text-slate-300 leading-relaxed">{h.detalle}</p>
               </article>
             );
           })}
@@ -314,7 +314,7 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
           />
           <ul className="px-4 sm:px-5 pb-4 space-y-2">
             {m.fuentes.map((f, i) => (
-              <li key={i} className="flex gap-2.5 text-xs text-slate-300 leading-relaxed">
+              <li key={i} className="flex gap-2.5 text-[13px] text-slate-300 leading-relaxed">
                 <span className="font-mono-num text-sky-400 shrink-0">[{i + 1}]</span>
                 <span>{f}</span>
               </li>
@@ -330,23 +330,23 @@ export default function DiagnosticoTab({ data }: { data: PresupuestoData }) {
           <div className="px-4 sm:px-5 pb-4 space-y-3">
             <div>
               <div className="font-mono-num text-2xl font-semibold text-sky-400">{fmtM(ref.total_millones * 1e6)}</div>
-              <div className="text-xs text-slate-400">
+              <div className="text-[13px] text-slate-300">
                 <span className="font-mono-num text-amber-400">{fmtPctSigned(ref.variacion_nominal_pct)}</span> nominal vs.
                 2026
               </div>
             </div>
-            <dl className="space-y-1.5 text-xs">
+            <dl className="space-y-1.5 text-[13px]">
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-400">Inversión social</dt>
-                <dd className="font-mono-num text-slate-200">{fmtM(ref.inversion_social_millones * 1e6)}</dd>
+                <dt className="text-slate-300">Inversión social</dt>
+                <dd className="font-mono-num text-slate-100">{fmtM(ref.inversion_social_millones * 1e6)}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-400">Obras municipales</dt>
-                <dd className="font-mono-num text-slate-200">{fmtM(ref.obras_municipales_millones * 1e6)}</dd>
+                <dt className="text-slate-300">Obras municipales</dt>
+                <dd className="font-mono-num text-slate-100">{fmtM(ref.obras_municipales_millones * 1e6)}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-400">Obras con Provincia</dt>
-                <dd className="font-mono-num text-slate-200">{fmtM(ref.obras_con_provincia_millones * 1e6)}</dd>
+                <dt className="text-slate-300">Obras con Provincia</dt>
+                <dd className="font-mono-num text-slate-100">{fmtM(ref.obras_con_provincia_millones * 1e6)}</dd>
               </div>
             </dl>
             <Callout tone="slate" icon={<Info className="w-3.5 h-3.5" />}>

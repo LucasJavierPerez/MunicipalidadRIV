@@ -61,14 +61,14 @@ function toneForPct(p: number): Tone {
 function DeltaCell({ original, modificado }: { original: number; modificado: number }) {
   const delta = modificado - original;
   const tone =
-    Math.abs(delta) < 500_000 ? 'text-slate-500' : delta > 0 ? 'text-amber-400' : 'text-sky-400';
+    Math.abs(delta) < 500_000 ? 'text-slate-400' : delta > 0 ? 'text-amber-400' : 'text-sky-400';
   return (
     <div className={`text-right font-mono-num ${tone}`}>
       <div>{fmtMSigned(delta)}</div>
       {original > 0 ? (
-        <div className="text-[10px] opacity-80">{fmtPctSigned((delta / original) * 100)}</div>
+        <div className="text-xs opacity-80">{fmtPctSigned((delta / original) * 100)}</div>
       ) : (
-        <div className="text-[10px] opacity-80">nuevo</div>
+        <div className="text-xs opacity-80">nuevo</div>
       )}
     </div>
   );
@@ -81,14 +81,14 @@ function EjecCell({ ejecutado, modificado }: { ejecutado: number; modificado: nu
       <div className="flex-1">
         <ProgressBar pct={p} tone={toneForPct(p)} />
       </div>
-      <span className="font-mono-num text-xs text-slate-200 w-12 text-right">{fmtPct(p)}</span>
+      <span className="font-mono-num text-[13px] text-slate-100 w-12 text-right">{fmtPct(p)}</span>
     </div>
   );
 }
 
 function NumCell({ v, dim }: { v: number; dim?: boolean }) {
   return (
-    <div className={`text-right font-mono-num text-xs ${dim ? 'text-slate-400' : 'text-slate-200'}`}>{fmtM(v)}</div>
+    <div className={`text-right font-mono-num text-[13px] ${dim ? 'text-slate-300' : 'text-slate-100'}`}>{fmtM(v)}</div>
   );
 }
 
@@ -107,7 +107,7 @@ function RowShell({
   expandable?: boolean;
   className?: string;
 }) {
-  const bg = depth === 0 ? 'bg-[#10161f]' : depth === 1 ? 'bg-[#0d131b]' : 'bg-[#0b1017]';
+  const bg = depth === 0 ? 'bg-[#111824]' : depth === 1 ? 'bg-[#0d131b]' : 'bg-[#0b1017]';
   return (
     <div
       role={expandable ? 'button' : undefined}
@@ -120,7 +120,7 @@ function RowShell({
           onClick?.();
         }
       }}
-      className={`grid items-center gap-3 px-3 sm:px-4 py-2.5 border-t border-slate-800/80 ${bg} ${
+      className={`grid items-center gap-3 px-3 sm:px-4 py-2.5 border-t border-slate-700/80 ${bg} ${
         expandable ? 'cursor-pointer hover:bg-slate-800/40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400/60' : ''
       } ${className}`}
       style={{ gridTemplateColumns: GRID }}
@@ -135,7 +135,7 @@ function Chevron({ open, show }: { open: boolean; show: boolean }) {
   return open ? (
     <ChevronDown className="w-4 h-4 text-sky-400 shrink-0" />
   ) : (
-    <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
   );
 }
 
@@ -148,8 +148,8 @@ function ProgramaBlock({ p, open, onToggle }: { p: Programa; open: boolean; onTo
       <RowShell depth={2} expandable open={open} onClick={onToggle}>
         <div className="flex items-center gap-2 min-w-0 pl-10">
           <Chevron open={open} show />
-          <span className="font-mono-num text-[10px] text-slate-500 shrink-0">{p.code}</span>
-          <span className="text-xs text-slate-300 truncate" title={p.name}>
+          <span className="font-code text-xs text-slate-400 shrink-0">{p.code}</span>
+          <span className="text-[13px] text-slate-300 truncate" title={p.name}>
             {prettyName(p.name)}
           </span>
         </div>
@@ -161,12 +161,12 @@ function ProgramaBlock({ p, open, onToggle }: { p: Programa; open: boolean; onTo
       </RowShell>
 
       {open && (
-        <div className="border-t border-slate-800/80 bg-[#090d13] px-3 sm:px-4 py-3 pl-12 sm:pl-16 grid gap-4 md:grid-cols-2">
+        <div className="border-t border-slate-700/80 bg-[#090d13] px-3 sm:px-4 py-3 pl-12 sm:pl-16 grid gap-4 md:grid-cols-2">
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">Por inciso</div>
-            <table className="w-full text-xs">
+            <div className="text-xs uppercase tracking-wider text-slate-400 mb-1.5">Por inciso</div>
+            <table className="w-full text-[13px]">
               <thead>
-                <tr className="text-slate-500 text-[10px]">
+                <tr className="text-slate-400 text-xs">
                   <th className="text-left font-medium pb-1">Inciso</th>
                   <th className="text-right font-medium pb-1">Modificado</th>
                   <th className="text-right font-medium pb-1">Ejecutado</th>
@@ -177,12 +177,12 @@ function ProgramaBlock({ p, open, onToggle }: { p: Programa; open: boolean; onTo
                 {p.incisos.map((i) => (
                   <tr key={i.inciso} className="border-t border-slate-800/60">
                     <td className="py-1 pr-2 text-slate-300">
-                      <span className="font-mono-num text-slate-500 mr-1">{i.inciso}</span>
+                      <span className="font-mono-num text-slate-400 mr-1">{i.inciso}</span>
                       {prettyName(i.name)}
                     </td>
-                    <td className="py-1 text-right font-mono-num text-slate-400">{fmtM(i.modificado)}</td>
-                    <td className="py-1 text-right font-mono-num text-slate-200">{fmtM(i.ejecutado)}</td>
-                    <td className="py-1 text-right font-mono-num text-slate-400">
+                    <td className="py-1 text-right font-mono-num text-slate-300">{fmtM(i.modificado)}</td>
+                    <td className="py-1 text-right font-mono-num text-slate-100">{fmtM(i.ejecutado)}</td>
+                    <td className="py-1 text-right font-mono-num text-slate-300">
                       {fmtPct(pctEjec(i.ejecutado, i.modificado), 0)}
                     </td>
                   </tr>
@@ -200,21 +200,21 @@ function ProgramaBlock({ p, open, onToggle }: { p: Programa; open: boolean; onTo
             )}
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">
+            <div className="text-xs uppercase tracking-wider text-slate-400 mb-1.5">
               Top partidas parciales ejecutadas
             </div>
             {p.top_partidas.length === 0 ? (
-              <div className="text-xs text-slate-500">Sin partidas destacadas.</div>
+              <div className="text-[13px] text-slate-400">Sin partidas destacadas.</div>
             ) : (
               <ul className="space-y-1.5">
                 {p.top_partidas.map((x) => (
-                  <li key={x.code + x.name} className="text-xs">
+                  <li key={x.code + x.name} className="text-[13px]">
                     <div className="flex justify-between gap-3">
                       <span className="text-slate-300 min-w-0 truncate" title={x.name}>
-                        <span className="font-mono-num text-slate-500 mr-1">{x.code}</span>
+                        <span className="font-code text-slate-400 mr-1">{x.code}</span>
                         {prettyName(x.name)}
                       </span>
-                      <span className="font-mono-num text-slate-200 shrink-0">{fmtM(x.ejecutado, x.ejecutado < 1e7 ? 1 : 0)}</span>
+                      <span className="font-mono-num text-slate-100 shrink-0">{fmtM(x.ejecutado, x.ejecutado < 1e7 ? 1 : 0)}</span>
                     </div>
                     <ProgressBar pct={(x.ejecutado / totalPartidas) * 100} tone="sky" height="h-1" />
                   </li>
@@ -246,11 +246,11 @@ function SubareaBlock({
       <RowShell depth={1} expandable open={isOpen} onClick={toggle}>
         <div className="flex items-center gap-2 min-w-0 pl-5">
           <Chevron open={isOpen} show />
-          <span className="font-mono-num text-[10px] text-slate-500 shrink-0">{sa.code}</span>
-          <span className="text-xs font-medium text-slate-200 truncate" title={sa.name}>
+          <span className="font-code text-xs text-slate-400 shrink-0">{sa.code}</span>
+          <span className="text-[13px] font-medium text-slate-100 truncate" title={sa.name}>
             {prettyName(sa.name)}
           </span>
-          <span className="text-[10px] text-slate-600 shrink-0">{sa.programas.length} prog.</span>
+          <span className="text-xs text-slate-400 shrink-0">{sa.programas.length} prog.</span>
         </div>
         <NumCell v={sa.original} dim />
         <NumCell v={sa.modificado} />
@@ -354,20 +354,20 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
       <Card className="p-3 sm:p-4">
         <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
           <label className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar secretaría, subárea, programa o partida (ej. higiene, 03.06.03, fundaciones)…"
-              className="w-full rounded-lg border border-slate-800 bg-[#0b0f14] pl-9 pr-9 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-sky-400/60"
+              className="w-full rounded-lg border border-slate-700/80 bg-[#0b0f14] pl-9 pr-9 py-2 text-[15px] text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-400/60"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Limpiar búsqueda"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -375,11 +375,11 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
           </label>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] uppercase tracking-wider text-slate-500">Ordenar por</span>
+            <span className="text-xs uppercase tracking-wider text-slate-400">Ordenar por</span>
             <select
               value={sortKey}
               onChange={(e) => setSortKey(e.target.value as SortKey)}
-              className="rounded-lg border border-slate-800 bg-[#0b0f14] px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-sky-400/60"
+              className="rounded-lg border border-slate-700/80 bg-[#0b0f14] px-2.5 py-2 text-[13px] text-slate-100 focus:outline-none focus:border-sky-400/60"
             >
               {SORT_OPTIONS.map((o) => (
                 <option key={o.key} value={o.key}>
@@ -391,11 +391,11 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
               type="button"
               onClick={() => setDesc((d) => !d)}
               aria-label={desc ? 'Orden descendente' : 'Orden ascendente'}
-              className="rounded-lg border border-slate-800 bg-[#0b0f14] p-2 text-slate-300 hover:text-sky-400 hover:border-sky-400/40"
+              className="rounded-lg border border-slate-700/80 bg-[#0b0f14] p-2 text-slate-300 hover:text-sky-400 hover:border-sky-400/40"
             >
               {desc ? <ArrowDownWideNarrow className="w-4 h-4" /> : <ArrowUpNarrowWide className="w-4 h-4" />}
             </button>
-            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none ml-1">
+            <label className="inline-flex items-center gap-2 text-[13px] text-slate-300 cursor-pointer select-none ml-1">
               <input
                 type="checkbox"
                 checked={hideEmosDeuda}
@@ -406,19 +406,19 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
             </label>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-400">
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-slate-300">
           <span>
-            <span className="font-mono-num text-slate-200">{visible.length}</span> de {data.areas.length} áreas
+            <span className="font-mono-num text-slate-100">{visible.length}</span> de {data.areas.length} áreas
             {searching && <span className="text-sky-400"> · filtradas por “{query.trim()}”</span>}
           </span>
           <span>
-            Original <span className="font-mono-num text-slate-200">{fmtM(totals.original)}</span>
+            Original <span className="font-mono-num text-slate-100">{fmtM(totals.original)}</span>
           </span>
           <span>
-            Modificado <span className="font-mono-num text-slate-200">{fmtM(totals.modificado)}</span>
+            Modificado <span className="font-mono-num text-slate-100">{fmtM(totals.modificado)}</span>
           </span>
           <span>
-            Ejecutado 3T <span className="font-mono-num text-slate-200">{fmtM(totals.ejecutado)}</span> (
+            Ejecutado 3T <span className="font-mono-num text-slate-100">{fmtM(totals.ejecutado)}</span> (
             {fmtPct(pctEjec(totals.ejecutado, totals.modificado))})
           </span>
         </div>
@@ -429,7 +429,7 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
         <div className="overflow-x-auto">
           <div style={{ minWidth: MIN_W }}>
             <div
-              className="grid items-center gap-3 px-3 sm:px-4 py-2 bg-[#0b0f14] text-[10px] uppercase tracking-wider text-slate-500 font-medium"
+              className="grid items-center gap-3 px-3 sm:px-4 py-2 bg-[#0b0f14] text-xs uppercase tracking-wider text-slate-400 font-medium"
               style={{ gridTemplateColumns: GRID }}
             >
               <div>Área › Subárea › Programa</div>
@@ -441,7 +441,7 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
             </div>
 
             {visible.length === 0 && (
-              <div className="px-4 py-10 text-center text-sm text-slate-500 border-t border-slate-800/80">
+              <div className="px-4 py-10 text-center text-[15px] text-slate-400 border-t border-slate-700/80">
                 Ninguna secretaría, subárea, programa o partida coincide con “{query.trim()}”.
               </div>
             )}
@@ -459,8 +459,8 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
                   <RowShell depth={0} expandable open={open} onClick={() => toggle(`a:${a.code}`)}>
                     <div className="flex items-center gap-2 min-w-0">
                       <Chevron open={open} show />
-                      <span className="font-mono-num text-xs text-sky-400 shrink-0 w-6">{a.code}</span>
-                      <span className="text-sm font-semibold text-slate-100 truncate" title={a.name}>
+                      <span className="font-code text-[13px] text-sky-400 shrink-0 w-6">{a.code}</span>
+                      <span className="text-[15px] font-semibold text-slate-100 truncate" title={a.name}>
                         {prettyName(a.name)}
                       </span>
                       {reorgTag && (
@@ -478,18 +478,18 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
 
                   {open && (
                     <>
-                      <div className="px-3 sm:px-4 pl-9 sm:pl-12 py-2 border-t border-slate-800/80 bg-[#0d131b] flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
-                        <span className="text-slate-500 uppercase tracking-wider text-[10px]">Incisos</span>
+                      <div className="px-3 sm:px-4 pl-9 sm:pl-12 py-2 border-t border-slate-700/80 bg-[#0d131b] flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
+                        <span className="text-slate-400 uppercase tracking-wider text-xs">Incisos</span>
                         {Object.entries(a.incisos)
                           .filter(([, v]) => v.modificado > 0 || v.ejecutado > 0)
                           .map(([k, v]) => (
                             <span key={k}>
-                              <span className="font-mono-num text-slate-500">{k}</span>{' '}
-                              <span className="font-mono-num text-slate-200">{fmtM(v.ejecutado)}</span>
-                              <span className="text-slate-600"> / {fmtNum(v.modificado / 1e6)}</span>
+                              <span className="font-mono-num text-slate-400">{k}</span>{' '}
+                              <span className="font-mono-num text-slate-100">{fmtM(v.ejecutado)}</span>
+                              <span className="text-slate-400"> / {fmtNum(v.modificado / 1e6)}</span>
                             </span>
                           ))}
-                        <span className="text-slate-600">ejecutado / modificado (M)</span>
+                        <span className="text-slate-400">ejecutado / modificado (M)</span>
                       </div>
                       {a.subareas.map((sa) => (
                         <SubareaBlock
@@ -509,7 +509,7 @@ export default function DesgloseTab({ data }: { data: PresupuestoData }) {
           </div>
         </div>
       </Card>
-      <p className="text-[11px] text-slate-500 px-1">
+      <p className="text-xs text-slate-400 px-1">
         Los programas muestran sólo sus partidas parciales con mayor ejecución. Δ en ámbar = ampliación; en celeste =
         recorte respecto del presupuesto original (Ord. 307/25).
       </p>

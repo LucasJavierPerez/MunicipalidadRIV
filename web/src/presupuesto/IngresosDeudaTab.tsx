@@ -81,7 +81,7 @@ function CaifTable({ data }: { data: PresupuestoData }) {
     emerald: 'text-emerald-400',
     amber: 'text-amber-400',
     rose: 'text-rose-400',
-    slate: 'text-slate-200',
+    slate: 'text-slate-100',
   };
 
   return (
@@ -90,7 +90,7 @@ function CaifTable({ data }: { data: PresupuestoData }) {
         {rows.map((r, i) => {
           if (r.kind === 'section')
             return (
-              <div key={i} className="pt-3 pb-1 text-[10px] uppercase tracking-wider text-slate-500 font-medium">
+              <div key={i} className="pt-3 pb-1 text-xs uppercase tracking-wider text-slate-400 font-medium">
                 {r.label}
               </div>
             );
@@ -102,31 +102,31 @@ function CaifTable({ data }: { data: PresupuestoData }) {
                 key={i}
                 className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 my-1 ${toneBg[t]}`}
               >
-                <span className="text-sm font-semibold text-slate-100">{r.label}</span>
-                <span className={`font-mono-num text-sm font-semibold ${toneTxt[t]}`}>{fmtMSigned(r.value)}</span>
+                <span className="text-[15px] font-semibold text-slate-100">{r.label}</span>
+                <span className={`font-mono-num text-[15px] font-semibold ${toneTxt[t]}`}>{fmtMSigned(r.value)}</span>
               </div>
             );
           }
           if (r.kind === 'memo')
             return (
-              <div key={i} className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
-                <span className="text-slate-400">{r.label}</span>
-                <span className="font-mono-num text-slate-200">
+              <div key={i} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[13px]">
+                <span className="text-slate-300">{r.label}</span>
+                <span className="font-mono-num text-slate-100">
                   {fmtM(r.value)}
-                  {r.note && <span className="text-slate-500"> · {r.note}</span>}
+                  {r.note && <span className="text-slate-400"> · {r.note}</span>}
                 </span>
               </div>
             );
           return (
             <div
               key={i}
-              className={`flex items-center justify-between gap-3 px-3 py-1.5 text-xs ${r.sub ? 'pl-8 text-slate-500' : ''}`}
+              className={`flex items-center justify-between gap-3 px-3 py-1.5 text-[13px] ${r.sub ? 'pl-8 text-slate-400' : ''}`}
             >
-              <span className={r.sub ? 'text-slate-500' : 'text-slate-300'}>
-                {r.sign && <span className="font-mono-num text-slate-500 mr-2">({r.sign})</span>}
+              <span className={r.sub ? 'text-slate-400' : 'text-slate-300'}>
+                {r.sign && <span className="font-mono-num text-slate-400 mr-2">({r.sign})</span>}
                 {r.label}
               </span>
-              <span className={`font-mono-num ${r.sub ? 'text-slate-400' : 'text-slate-200'}`}>{fmtM(r.value)}</span>
+              <span className={`font-mono-num ${r.sub ? 'text-slate-300' : 'text-slate-100'}`}>{fmtM(r.value)}</span>
             </div>
           );
         })}
@@ -170,9 +170,9 @@ export default function IngresosDeudaTab({ data }: { data: PresupuestoData }) {
           subtitle="Ingresos corrientes, de capital y fuentes financieras (Anexo I). % recaudado sobre vigente; referencia de tiempo: 75% del año."
         />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-xs">
+          <table className="w-full min-w-[720px] text-[13px]">
             <thead>
-              <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-t border-slate-800/80 bg-[#0b0f14]">
+              <tr className="text-xs uppercase tracking-wider text-slate-400 border-t border-slate-700/80 bg-[#0b0f14]">
                 <th className="text-left font-medium px-4 py-2">Concepto</th>
                 <th className="text-left font-medium px-2 py-2">Origen</th>
                 <th className="text-right font-medium px-2 py-2">Original</th>
@@ -188,14 +188,14 @@ export default function IngresosDeudaTab({ data }: { data: PresupuestoData }) {
                 const p = (rec / vig) * 100;
                 return (
                   <Fragment key={g.id}>
-                    <tr className="border-t border-slate-800/80 bg-slate-800/20">
+                    <tr className="border-t border-slate-700/80 bg-slate-800/20">
                       <td className="px-4 py-2 font-semibold text-slate-100" colSpan={2}>
                         {g.label}
                       </td>
                       <td className="px-2 py-2 text-right font-mono-num text-slate-300">{fmtM(sum(g.rows, 'original'))}</td>
                       <td className="px-2 py-2 text-right font-mono-num text-slate-100">{fmtM(vig)}</td>
                       <td className="px-2 py-2 text-right font-mono-num text-slate-100">{fmtM(rec)}</td>
-                      <td className="px-4 py-2 font-mono-num text-slate-200">{fmtPct(p)}</td>
+                      <td className="px-4 py-2 font-mono-num text-slate-100">{fmtPct(p)}</td>
                     </tr>
                     {g.rows.map((r) => {
                       const rp = (r.recaudado_3t / r.vigente) * 100;
@@ -206,15 +206,15 @@ export default function IngresosDeudaTab({ data }: { data: PresupuestoData }) {
                           <td className="px-2 py-2">
                             <Pill tone={o.tone}>{o.label}</Pill>
                           </td>
-                          <td className="px-2 py-2 text-right font-mono-num text-slate-400">{fmtM(r.original)}</td>
-                          <td className="px-2 py-2 text-right font-mono-num text-slate-200">{fmtM(r.vigente)}</td>
-                          <td className="px-2 py-2 text-right font-mono-num text-slate-200">{fmtM(r.recaudado_3t)}</td>
+                          <td className="px-2 py-2 text-right font-mono-num text-slate-300">{fmtM(r.original)}</td>
+                          <td className="px-2 py-2 text-right font-mono-num text-slate-100">{fmtM(r.vigente)}</td>
+                          <td className="px-2 py-2 text-right font-mono-num text-slate-100">{fmtM(r.recaudado_3t)}</td>
                           <td className="px-4 py-2">
                             <div className="flex items-center gap-2">
                               <div className="flex-1">
                                 <ProgressBar pct={Math.min(rp, 100)} tone={toneForRecaudo(rp)} marker={AVANCE_ANIO} />
                               </div>
-                              <span className="font-mono-num text-slate-200 w-14 text-right">{fmtPct(rp)}</span>
+                              <span className="font-mono-num text-slate-100 w-14 text-right">{fmtPct(rp)}</span>
                             </div>
                           </td>
                         </tr>
@@ -245,15 +245,15 @@ export default function IngresosDeudaTab({ data }: { data: PresupuestoData }) {
                   <CartesianGrid stroke={COLORS.grid} horizontal={false} />
                   <XAxis
                     type="number"
-                    tick={{ fill: COLORS.tick, fontSize: 11 }}
+                    tick={{ fill: COLORS.tick, fontSize: 12 }}
                     tickFormatter={(v: number) => fmtNum(v)}
                     stroke={COLORS.grid}
                   />
                   <YAxis
                     type="category"
                     dataKey="name"
-                    width={140}
-                    tick={{ fill: COLORS.tick, fontSize: 11 }}
+                    width={150}
+                    tick={{ fill: COLORS.tick, fontSize: 12 }}
                     stroke={COLORS.grid}
                     interval={0}
                   />
@@ -269,12 +269,12 @@ export default function IngresosDeudaTab({ data }: { data: PresupuestoData }) {
             </div>
           </div>
           <div className="xl:col-span-2 self-center space-y-2.5 px-1">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">% recaudado al 3T (marca = 75% del año)</div>
+            <div className="text-xs uppercase tracking-wider text-slate-400">% recaudado al 3T (marca = 75% del año)</div>
             {trib.map((t) => (
               <div key={t.name}>
-                <div className="flex justify-between text-xs mb-1">
+                <div className="flex justify-between text-[13px] mb-1">
                   <span className="text-slate-300">{t.name}</span>
-                  <span className="font-mono-num text-slate-200">{fmtPct(t.pct)}</span>
+                  <span className="font-mono-num text-slate-100">{fmtPct(t.pct)}</span>
                 </div>
                 <ProgressBar pct={Math.min(t.pct, 100)} tone={toneForRecaudo(t.pct)} marker={AVANCE_ANIO} />
               </div>
@@ -309,7 +309,7 @@ export default function IngresosDeudaTab({ data }: { data: PresupuestoData }) {
                 value={fmtPct(d.apalancamiento_deuda_ingresos_pct)}
                 sub={
                   <>
-                    Deuda / ingresos · <span className="font-mono-num text-slate-200">{fmtNum(d.meses_ingresos_para_cubrir, 1)}</span>{' '}
+                    Deuda / ingresos · <span className="font-mono-num text-slate-100">{fmtNum(d.meses_ingresos_para_cubrir, 1)}</span>{' '}
                     meses de ingresos
                   </>
                 }
@@ -317,8 +317,8 @@ export default function IngresosDeudaTab({ data }: { data: PresupuestoData }) {
             </div>
 
             <div>
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="text-slate-400">Composición por moneda</span>
+              <div className="flex justify-between text-[13px] mb-1.5">
+                <span className="text-slate-300">Composición por moneda</span>
                 <span className="font-mono-num text-slate-300">
                   {fmtPct(d.deuda_en_pesos_pct, 0)} ARS · {fmtPct(d.deuda_en_dolares_pct, 0)} USD
                 </span>
@@ -327,40 +327,40 @@ export default function IngresosDeudaTab({ data }: { data: PresupuestoData }) {
                 <div className="bg-sky-400" style={{ width: `${d.deuda_en_pesos_pct}%` }} />
                 <div className="bg-amber-400" style={{ width: `${d.deuda_en_dolares_pct}%` }} />
               </div>
-              <div className="flex justify-between text-[11px] mt-1.5 text-slate-400">
+              <div className="flex justify-between text-xs mt-1.5 text-slate-300">
                 <span>
                   <span className="inline-block w-2 h-2 rounded-sm bg-sky-400 mr-1.5" />
-                  En pesos <span className="font-mono-num text-slate-200">{fmtM(d.deuda_en_pesos_millones * 1e6)}</span>
+                  En pesos <span className="font-mono-num text-slate-100">{fmtM(d.deuda_en_pesos_millones * 1e6)}</span>
                 </span>
                 <span>
                   <span className="inline-block w-2 h-2 rounded-sm bg-amber-400 mr-1.5" />
-                  En dólares (BID) <span className="font-mono-num text-slate-200">{fmtUSD(d.deuda_en_dolares_usd)}</span>
+                  En dólares (BID) <span className="font-mono-num text-slate-100">{fmtUSD(d.deuda_en_dolares_usd)}</span>
                 </span>
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-lg border border-slate-800 bg-[#0b0f14] p-3">
-                <dt className="text-slate-400 mb-1">Calificación largo plazo</dt>
-                <dd className="font-mono-num text-sm font-semibold text-amber-400">{d.calificacion_largo_plazo}</dd>
+            <dl className="grid grid-cols-2 gap-3 text-[13px]">
+              <div className="rounded-lg border border-slate-700/80 bg-[#0b0f14] p-3">
+                <dt className="text-slate-300 mb-1">Calificación largo plazo</dt>
+                <dd className="font-mono-num text-[15px] font-semibold text-amber-400">{d.calificacion_largo_plazo}</dd>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#0b0f14] p-3">
-                <dt className="text-slate-400 mb-1">Letras (corto plazo)</dt>
-                <dd className="font-mono-num text-sm font-semibold text-sky-400">{d.calificacion_letras_corto_plazo}</dd>
+              <div className="rounded-lg border border-slate-700/80 bg-[#0b0f14] p-3">
+                <dt className="text-slate-300 mb-1">Letras (corto plazo)</dt>
+                <dd className="font-mono-num text-[15px] font-semibold text-sky-400">{d.calificacion_letras_corto_plazo}</dd>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#0b0f14] p-3">
-                <dt className="text-slate-400 mb-1">Autonomía fiscal</dt>
-                <dd className="font-mono-num text-sm font-semibold text-emerald-400">{fmtPct(d.autonomia_fiscal_pct, 0)}</dd>
+              <div className="rounded-lg border border-slate-700/80 bg-[#0b0f14] p-3">
+                <dt className="text-slate-300 mb-1">Autonomía fiscal</dt>
+                <dd className="font-mono-num text-[15px] font-semibold text-emerald-400">{fmtPct(d.autonomia_fiscal_pct, 0)}</dd>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#0b0f14] p-3">
-                <dt className="text-slate-400 mb-1">Programa de Letras</dt>
-                <dd className="font-mono-num text-sm font-semibold text-slate-100">
-                  {fmtM(c.colocacion_deuda)} <span className="text-slate-500 font-normal">/ {fmtM(d.programa_letras_autorizado_millones * 1e6)}</span>
+              <div className="rounded-lg border border-slate-700/80 bg-[#0b0f14] p-3">
+                <dt className="text-slate-300 mb-1">Programa de Letras</dt>
+                <dd className="font-mono-num text-[15px] font-semibold text-slate-100">
+                  {fmtM(c.colocacion_deuda)} <span className="text-slate-400 font-normal">/ {fmtM(d.programa_letras_autorizado_millones * 1e6)}</span>
                 </dd>
                 <div className="mt-1.5">
                   <ProgressBar pct={letrasPct} tone="amber" />
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1">{fmtPct(letrasPct, 0)} colocado en 9 meses</div>
+                <div className="text-xs text-slate-400 mt-1">{fmtPct(letrasPct, 0)} colocado en 9 meses</div>
               </div>
             </dl>
 

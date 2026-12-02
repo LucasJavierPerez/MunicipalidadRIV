@@ -76,10 +76,10 @@ function RangeRow({
     <div className="py-3 border-t border-slate-800/70 first:border-t-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm text-slate-100 leading-snug">{label}</div>
-          {code && <div className="font-mono-num text-[10px] text-slate-500">{code}</div>}
+          <div className="text-[15px] text-slate-100 leading-snug">{label}</div>
+          {code && <div className="font-mono-num text-xs text-slate-400">{code}</div>}
         </div>
-        <div className={`font-mono-num text-xs text-right shrink-0 ${tone[valueTone]}`}>{valueLabel}</div>
+        <div className={`font-mono-num text-[13px] text-right shrink-0 ${tone[valueTone]}`}>{valueLabel}</div>
       </div>
       <div className="mt-2 flex items-center gap-3">
         <input
@@ -92,9 +92,9 @@ function RangeRow({
           aria-label={label}
           className="flex-1 accent-sky-400 h-1.5 cursor-pointer"
         />
-        <span className="font-mono-num text-xs text-slate-200 w-12 text-right">{fmtPctSigned(value, 0)}</span>
+        <span className="font-mono-num text-[13px] text-slate-100 w-12 text-right">{fmtPctSigned(value, 0)}</span>
       </div>
-      <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500 font-mono-num">
+      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-400 font-mono-num">
         <span>{min}%</span>
         {suggested !== undefined && onSuggest && (
           <button
@@ -107,7 +107,7 @@ function RangeRow({
         )}
         <span>+{max}%</span>
       </div>
-      {(description || hint) && <p className="mt-1 text-xs text-slate-400 leading-relaxed">{description ?? hint}</p>}
+      {(description || hint) && <p className="mt-1 text-[15px] text-slate-300 leading-relaxed">{description ?? hint}</p>}
     </div>
   );
 }
@@ -117,7 +117,7 @@ function CostInput({ value, onCommit }: { value: number; onCommit: (v: number) =
   const shown = draft ?? String(Number((value / 1e6).toFixed(2))).replace('.', ',');
   return (
     <div className="inline-flex items-center rounded-md border border-slate-700 bg-[#0b0f14] focus-within:border-sky-400/60 overflow-hidden">
-      <span className="pl-2 text-[11px] text-slate-500 font-mono-num">$</span>
+      <span className="pl-2 text-xs text-slate-400 font-mono-num">$</span>
       <input
         inputMode="decimal"
         value={shown}
@@ -129,9 +129,9 @@ function CostInput({ value, onCommit }: { value: number; onCommit: (v: number) =
         }}
         onBlur={() => setDraft(null)}
         aria-label="Costo unitario en millones de pesos"
-        className="w-16 bg-transparent px-1 py-1 text-xs font-mono-num text-slate-100 text-right focus:outline-none"
+        className="w-16 bg-transparent px-1 py-1 text-[13px] font-mono-num text-slate-100 text-right focus:outline-none"
       />
-      <span className="pr-2 text-[11px] text-slate-500 font-mono-num">M</span>
+      <span className="pr-2 text-xs text-slate-400 font-mono-num">M</span>
     </div>
   );
 }
@@ -223,8 +223,8 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
       <div>
         <div className="flex items-center gap-2 mb-2.5">
           <Sparkles className="w-4 h-4 text-sky-400" />
-          <h3 className="text-sm font-semibold text-slate-100">Escenarios predefinidos</h3>
-          <span className="text-xs text-slate-500">un clic aplica todas las palancas</span>
+          <h3 className="text-[15px] font-semibold text-slate-100">Escenarios predefinidos</h3>
+          <span className="text-[13px] text-slate-400">un clic aplica todas las palancas</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
           {PRESETS.map((p) => {
@@ -238,22 +238,22 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
                 className={`text-left rounded-xl border p-3.5 transition-colors ${
                   active
                     ? 'border-sky-400/60 bg-sky-400/10'
-                    : 'border-slate-800/90 bg-[#10161f] hover:border-slate-600 hover:bg-slate-800/40'
+                    : 'border-slate-700/80 bg-[#111824] hover:border-slate-600 hover:bg-slate-800/40'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`text-sm font-semibold leading-snug ${active ? 'text-sky-300' : 'text-slate-100'}`}>
+                  <span className={`text-[15px] font-semibold leading-snug ${active ? 'text-sky-300' : 'text-slate-100'}`}>
                     {p.nombre}
                   </span>
                   {active && <Check className="w-4 h-4 text-sky-400 shrink-0" />}
                 </div>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">{p.descripcion}</p>
+                <p className="text-[15px] text-slate-300 mt-1 leading-relaxed">{p.descripcion}</p>
               </button>
             );
           })}
         </div>
         {!preset && (
-          <p className="text-xs text-amber-400/90 mt-2">Escenario personalizado: ajustaste palancas respecto de un predefinido.</p>
+          <p className="text-[13px] text-amber-400/90 mt-2">Escenario personalizado: ajustaste palancas respecto de un predefinido.</p>
         )}
       </div>
 
@@ -267,8 +267,8 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
               subtitle="Cada una actúa sobre una partida distinta del presupuesto vigente; el ahorro anual se calcula sobre su base anual."
               right={
                 <div className="text-right">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-500">Ahorro total</div>
-                  <div className={`font-mono-num text-sm font-semibold ${r.ahorroCorriente >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  <div className="text-xs uppercase tracking-wider text-slate-400">Ahorro total</div>
+                  <div className={`font-mono-num text-[15px] font-semibold ${r.ahorroCorriente >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {fmtMSigned(r.ahorroCorriente)}/año
                   </div>
                 </div>
@@ -305,8 +305,8 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
               subtitle="Cobrabilidad y alícuota sobre tributarios propios; coparticipación como prueba de estrés."
               right={
                 <div className="text-right">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-500">Δ ingresos</div>
-                  <div className={`font-mono-num text-sm font-semibold ${r.deltaIngresosTotal >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  <div className="text-xs uppercase tracking-wider text-slate-400">Δ ingresos</div>
+                  <div className={`font-mono-num text-[15px] font-semibold ${r.deltaIngresosTotal >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {fmtMSigned(r.deltaIngresosTotal)}/año
                   </div>
                 </div>
@@ -348,7 +348,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
               />
 
               {/* FOP shield */}
-              <div className={`mt-2 rounded-xl border p-3.5 ${fopTone === 'emerald' ? 'border-emerald-400/30 bg-emerald-400/5' : fopTone === 'rose' ? 'border-rose-400/30 bg-rose-400/5' : 'border-slate-800 bg-[#0b0f14]'}`}>
+              <div className={`mt-2 rounded-xl border p-3.5 ${fopTone === 'emerald' ? 'border-emerald-400/30 bg-emerald-400/5' : fopTone === 'rose' ? 'border-rose-400/30 bg-rose-400/5' : 'border-slate-700/80 bg-[#0b0f14]'}`}>
                 <label className="flex items-start gap-3 cursor-pointer">
                   <input
                     type="checkbox"
@@ -356,15 +356,15 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
                     onChange={(e) => patch({ blindarFop: e.target.checked })}
                     className="mt-0.5 w-4 h-4 accent-emerald-400 shrink-0"
                   />
-                  <span className="text-sm text-slate-100 leading-snug">
+                  <span className="text-[15px] text-slate-100 leading-snug">
                     Blindar 100% del F.O.P. ({fmtM(sb.fop_vigente)}) exclusivamente a Obra Pública real
                   </span>
                 </label>
-                <p className="mt-2 text-xs text-slate-400 leading-relaxed">
+                <p className="mt-2 text-[15px] text-slate-300 leading-relaxed">
                   Hoy la obra real anualizada es {fmtM(r.obraBase)}: unos{' '}
                   <span className="font-mono-num text-amber-400">{fmtM(r.fopDesviado)}</span> del F.O.P. (
                   <span className="font-mono-num">max(0, FOP − obra anualizada)</span>) financian gasto corriente. El
-                  blindaje <strong className="text-slate-200">no crea plata nueva</strong>: ese dinero sólo puede volver a
+                  blindaje <strong className="text-slate-100">no crea plata nueva</strong>: ese dinero sólo puede volver a
                   obra si se libera con recortes o más recaudación. Por eso, al activarlo, el excedente neto cubre{' '}
                   <em>primero</em> esa brecha antes de formar reserva fiscal, y se verifica que la obra proyectada sea ≥ F.O.P.
                 </p>
@@ -395,7 +395,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
               subtitle="Cómo se llega al Nuevo Fondo Anual de Obra Pública (ARS anuales)."
             />
             <div className="px-4 sm:px-5 pb-4">
-              <table className="w-full text-xs">
+              <table className="w-full text-[13px]">
                 <tbody>
                   <AuditRow n="A" label="Obra pública real hoy (Bienes de Capital ejecutado, anualizado ×4/3)" value={fmtM(r.obraBase)} />
                   <AuditRow n="B" label="+ Ahorro en gasto corriente (8 palancas)" value={fmtMSigned(r.ahorroCorriente)} tone={r.ahorroCorriente >= 0 ? 'emerald' : 'rose'} />
@@ -418,7 +418,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
                   <AuditRow n="H" label="= Nuevo Fondo Anual de Obra Pública (A + G)" value={fmtM(r.obraNueva)} strong tone="emerald" />
                 </tbody>
               </table>
-              <p className="text-[11px] text-slate-500 mt-3 leading-relaxed">{sb.nota_metodologica}</p>
+              <p className="text-xs text-slate-400 mt-3 leading-relaxed">{sb.nota_metodologica}</p>
             </div>
           </Card>
         </div>
@@ -494,15 +494,15 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
                 ? 'border-emerald-400/30 bg-emerald-400/5'
                 : fopTone === 'rose'
                   ? 'border-rose-400/30 bg-rose-400/5'
-                  : 'border-slate-800/90 bg-[#10161f]'
+                  : 'border-slate-700/80 bg-[#111824]'
             }`}
           >
-            <span className={fopTone === 'emerald' ? 'text-emerald-400' : fopTone === 'rose' ? 'text-rose-400' : 'text-slate-500'}>
+            <span className={fopTone === 'emerald' ? 'text-emerald-400' : fopTone === 'rose' ? 'text-rose-400' : 'text-slate-400'}>
               {fopTone === 'emerald' ? <ShieldCheck className="w-5 h-5" /> : fopTone === 'rose' ? <XCircle className="w-5 h-5" /> : <ShieldOff className="w-5 h-5" />}
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs text-slate-300">
+                <span className="text-[13px] text-slate-300">
                   Obra proyectada <span className="font-mono-num text-slate-100">{fmtM(r.obraNueva)}</span> ≥ F.O.P.{' '}
                   <span className="font-mono-num text-slate-100">{fmtM(r.fop)}</span>
                 </span>
@@ -513,7 +513,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
               <div className="mt-2">
                 <ProgressBar pct={(r.obraNueva / r.fop) * 100} tone={r.fopCumple ? 'emerald' : 'rose'} marker={100} height="h-2" />
               </div>
-              <p className="text-[11px] text-slate-400 mt-1.5">
+              <p className="text-xs text-slate-300 mt-1.5">
                 {r.fopCumple
                   ? `Toda la recaudación del F.O.P. queda cubierta por obra real (${fmtPct((r.obraNueva / r.fop) * 100, 0)}).`
                   : `Faltan ${fmtM(r.fopFaltante)} de obra para igualar el F.O.P.`}
@@ -529,8 +529,8 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 8, right: 12, bottom: 4, left: 4 }} barCategoryGap="28%">
                   <CartesianGrid stroke={COLORS.grid} vertical={false} />
-                  <XAxis dataKey="name" tick={{ fill: COLORS.tick, fontSize: 11 }} stroke={COLORS.grid} />
-                  <YAxis tick={{ fill: COLORS.tick, fontSize: 10 }} tickFormatter={(v: number) => fmtNum(v)} stroke={COLORS.grid} width={62} />
+                  <XAxis dataKey="name" tick={{ fill: COLORS.tick, fontSize: 12 }} stroke={COLORS.grid} />
+                  <YAxis tick={{ fill: COLORS.tick, fontSize: 12 }} tickFormatter={(v: number) => fmtNum(v)} stroke={COLORS.grid} width={70} />
                   <Tooltip cursor={{ fill: 'rgba(148,163,184,0.06)' }} content={<ChartTooltip fmt={(v) => `$${fmtNum(v)} M`} />} />
                   <Bar dataKey="Actual" fill={COLORS.slate} radius={[3, 3, 0, 0]} />
                   <Bar dataKey="Simulado" radius={[3, 3, 0, 0]}>
@@ -541,7 +541,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="flex gap-4 px-4 pb-3 text-[11px] text-slate-400">
+            <div className="flex gap-4 px-4 pb-3 text-xs text-slate-300">
               <span><span className="inline-block w-2 h-2 rounded-sm mr-1.5" style={{ background: COLORS.slate }} />Actual</span>
               <span><span className="inline-block w-2 h-2 rounded-sm mr-1.5" style={{ background: COLORS.sky }} />Simulado (gasto)</span>
               <span><span className="inline-block w-2 h-2 rounded-sm mr-1.5" style={{ background: COLORS.amber }} />Simulado (obra)</span>
@@ -559,7 +559,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
                   <button
                     type="button"
                     onClick={normalizeWeights}
-                    className="rounded-md border border-slate-700 px-2 py-1 text-[10px] text-slate-300 hover:border-sky-400/50 hover:text-sky-300"
+                    className="rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:border-sky-400/50 hover:text-sky-300"
                   >
                     Normalizar
                   </button>
@@ -576,15 +576,15 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
             />
             <div className="px-4 pb-4 space-y-3.5">
               {translator.map((t) => (
-                <div key={t.id} className="rounded-lg border border-slate-800 bg-[#0b0f14] p-3">
+                <div key={t.id} className="rounded-lg border border-slate-700/80 bg-[#0b0f14] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-medium text-slate-100 leading-snug">{t.nombre}</div>
-                      <div className="text-[10px] text-slate-500">{t.nota}</div>
+                      <div className="text-[13px] font-medium text-slate-100 leading-snug">{t.nombre}</div>
+                      <div className="text-xs text-slate-400">{t.nota}</div>
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-mono-num text-lg font-semibold text-amber-400 leading-none">{fmtUnits(t.unidades)}</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">{pluralUnidad(t.unidad, t.unidades)}</div>
+                      <div className="text-xs text-slate-300 mt-0.5">{pluralUnidad(t.unidad, t.unidades)}</div>
                     </div>
                   </div>
                   <div className="mt-2.5 flex items-center gap-3">
@@ -598,9 +598,9 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
                       aria-label={`Peso de ${t.nombre}`}
                       className="flex-1 accent-amber-400 h-1.5 cursor-pointer"
                     />
-                    <span className="font-mono-num text-xs text-slate-200 w-10 text-right">{fmtNum(t.share, 0)}%</span>
+                    <span className="font-mono-num text-[13px] text-slate-100 w-10 text-right">{fmtNum(t.share, 0)}%</span>
                   </div>
-                  <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-300">
                     <span className="font-mono-num">{fmtM(t.monto)}</span>
                     <span className="inline-flex items-center gap-1.5">
                       costo por {t.unidad}
@@ -609,7 +609,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
                   </div>
                 </div>
               ))}
-              <div className="flex justify-between text-[11px] text-slate-500 px-1">
+              <div className="flex justify-between text-xs text-slate-400 px-1">
                 <span>Suma de pesos: <span className="font-mono-num text-slate-300">{fmtNum(weightSum, 0)}</span> → se reparte como 100%</span>
               </div>
 
@@ -634,7 +634,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-sky-500/15 border border-sky-400/40 px-3 py-2.5 text-sm font-medium text-sky-200 hover:bg-sky-500/25"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-sky-500/15 border border-sky-400/40 px-3 py-2.5 text-[15px] font-medium text-sky-200 hover:bg-sky-500/25"
             >
               {copied === 'ok' ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
               {copied === 'ok' ? 'Copiado' : copied === 'error' ? 'No se pudo copiar' : 'Copiar resumen del proyecto'}
@@ -642,7 +642,7 @@ export default function SimuladorTab({ data }: { data: PresupuestoData }) {
             <button
               type="button"
               onClick={handleExport}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-[#10161f] px-3 py-2.5 text-sm font-medium text-slate-200 hover:border-slate-500"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-[#111824] px-3 py-2.5 text-[15px] font-medium text-slate-100 hover:border-slate-500"
             >
               <Download className="w-4 h-4" />
               Exportar escenario JSON
@@ -670,7 +670,7 @@ function AuditRow({
   sub?: boolean;
 }) {
   const txt: Record<Tone, string> = {
-    slate: 'text-slate-200',
+    slate: 'text-slate-100',
     sky: 'text-sky-400',
     emerald: 'text-emerald-400',
     amber: 'text-amber-400',
@@ -678,8 +678,8 @@ function AuditRow({
   };
   return (
     <tr className={`border-t border-slate-800/70 ${strong ? 'bg-slate-800/30' : ''}`}>
-      <td className="py-1.5 pl-2 pr-2 w-8 font-mono-num text-[10px] text-slate-500 align-top">{n}</td>
-      <td className={`py-1.5 pr-3 leading-snug ${sub ? 'pl-4 text-slate-500' : strong ? 'text-slate-100 font-medium' : 'text-slate-300'}`}>
+      <td className="py-1.5 pl-2 pr-2 w-8 font-mono-num text-xs text-slate-400 align-top">{n}</td>
+      <td className={`py-1.5 pr-3 leading-snug ${sub ? 'pl-4 text-slate-400' : strong ? 'text-slate-100 font-medium' : 'text-slate-300'}`}>
         {label}
       </td>
       <td className={`py-1.5 pr-2 text-right font-mono-num whitespace-nowrap ${txt[tone]} ${strong ? 'font-semibold' : ''}`}>{value}</td>

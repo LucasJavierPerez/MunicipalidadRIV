@@ -8,8 +8,8 @@
 import type { PresupuestoData } from '../types/presupuesto';
 import { ANUALIZACION, fmtM, fmtMSigned, fmtNum, fmtPct, fmtPctSigned, fmtUnits } from './formatters';
 
-/** Cuadras urbanas de tierra/ripio relevadas en OSM dentro de las 63 vecinales oficiales de Río Cuarto (103,2 km). */
-export const CUADRAS_TIERRA_MAPA = 1035;
+/** Cuadras oficiales sin pavimentar en las 63 vecinales de Río Cuarto según SIG Municipal + IDECOR (2.470 tramos = 321,3 km ≈ 3.212 cuadras de 100 m). */
+export const CUADRAS_TIERRA_MAPA = 3212;
 
 /** Fiscal levers (everything a preset can change). */
 export interface FiscalLevers {
