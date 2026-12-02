@@ -3,7 +3,7 @@ import maplibregl from 'maplibre-gl';
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { FeatureCollection, Point } from 'geojson';
 import { AlertTriangle, Loader2, LocateFixed, Minus, Plus, Crosshair, X } from 'lucide-react';
-import type { CategoriaRelevamiento, MapaLensId, ReporteTerritorial } from '../types/mapa';
+import type { CategoriaRelevamiento, GranularidadMapa, MapaLensId, PerfilUrbano, ReporteTerritorial } from '../types/mapa';
 import {
   CATEGORIAS,
   GEO_BASE,
@@ -15,8 +15,13 @@ import {
   RIO_CUARTO_MAX_BOUNDS,
   RIO_CUARTO_ZOOM,
   SURFACE_COLORS,
+  PERFIL_COLORS,
+  PERFILES,
   categoriaColorExpression,
   fillColorExpression,
+  microMetricFor,
+  perfilColorExpression,
+  type MetricDef,
   type OverlayId,
 } from './lenses';
 import { BASEMAPS, BASEMAP_BY_ID, type BasemapId } from './basemaps';
@@ -25,6 +30,8 @@ import {
   fetchJSON,
   geometryBBox,
   type BBox,
+  type MicroCollection,
+  type MicroFeature,
   type RedesBounds,
   type VecinalCollection,
   type VecinalFeature,
@@ -40,6 +47,7 @@ import { ReporteDetalle, ReporteModal } from './ReporteModal';
 
 interface GeoData {
   vecinales: VecinalCollection;
+  microsectores: MicroCollection;
   callesTierra: FeatureCollection;
   callesPav: FeatureCollection;
   salud: FeatureCollection;
@@ -79,8 +87,9 @@ function normalizeSeguridad(fc: FeatureCollection): void {
 
 async function loadAll(): Promise<GeoData> {
   const f = GEO_FILES;
-  const [vecinales, callesTierra, callesPav, salud, cobertura, escuelas, seguridad, verdes, agua, redesBounds] = await Promise.all([
+  const [vecinales, microsectores, callesTierra, callesPav, salud, cobertura, escuelas, seguridad, verdes, agua, redesBounds] = await Promise.all([
     fetchGeoJSON<VecinalCollection>(`${GEO_BASE}${f.vecinales}`),
+    fetchGeoJSON<MicroCollection>(`${GEO_BASE}${f.microsectores}`),
     fetchGeoJSON(`${GEO_BASE}${f.callesTierra}`),
     fetchGeoJSON(`${GEO_BASE}${f.callesPav}`),
     fetchGeoJSON(`${GEO_BASE}${f.salud}`),
@@ -93,7 +102,7 @@ async function loadAll(): Promise<GeoData> {
   ]);
   normalizeVecinales(vecinales);
   normalizeSeguridad(seguridad);
-  return { vecinales, callesTierra, callesPav, salud, cobertura, escuelas, seguridad, verdes, agua, redesBounds };
+  return { vecinales, microsectores, callesTierra, callesPav, salud, cobertura, escuelas, seguridad, verdes, agua, redesBounds };
 }
 
 /* ------------------------------------------------------- map layer setup */
@@ -154,6 +163,7 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
     map.addSource(id, { type: 'geojson', data, ...extra } as maplibregl.GeoJSONSourceSpecification);
 
   add('vecinales', d.vecinales, { promoteId: 'id' });
+  add('microsectores', d.microsectores, { promoteId: 'id' });
   add('vecinal-labels', vecinalLabelPoints(d.vecinales));
   add('verdes', d.verdes);
   add('cobertura', d.cobertura);
@@ -192,6 +202,14 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
       type: 'fill',
       source: 'vecinales',
       paint: { 'fill-color': '#334155', 'fill-opacity': 0.55 },
+    },
+    // --- microsectores (choropleth, only visible in 'microsectores' granularity)
+    {
+      id: 'microsectores-fill',
+      type: 'fill',
+      source: 'microsectores',
+      layout: { visibility: 'none' },
+      paint: { 'fill-color': '#334155', 'fill-opacity': 0.58 },
     },
     // --- polygon overlays
     {
@@ -232,6 +250,18 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
         paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
       }),
     ),
+    // --- microsector outlines (one subtle outline per official block; barrio outlines stay on top)
+    {
+      id: 'microsectores-line',
+      type: 'line',
+      source: 'microsectores',
+      layout: { visibility: 'none', 'line-join': 'round' },
+      paint: {
+        'line-color': '#94a3b8',
+        'line-opacity': 0.5,
+        'line-width': ex(['case', ['boolean', ['feature-state', 'hover'], false], 1.8, 0.6]),
+      },
+    },
     // --- vecinal outlines
     {
       id: 'vecinales-line',
@@ -323,6 +353,22 @@ function addDataLayers(map: maplibregl.Map, d: GeoData, reportes: ReporteTerrito
       filter: ['==', ['get', 'id'], NONE_ID],
       layout: { 'line-join': 'round' },
       paint: { 'line-color': '#38bdf8', 'line-width': 3 },
+    },
+    {
+      id: 'microsectores-sel-casing',
+      type: 'line',
+      source: 'microsectores',
+      layout: { visibility: 'none' },
+      filter: ['==', ['get', 'id'], NONE_ID],
+      paint: { 'line-color': '#0b0f14', 'line-width': 5, 'line-opacity': 0.6 },
+    },
+    {
+      id: 'microsectores-sel',
+      type: 'line',
+      source: 'microsectores',
+      layout: { visibility: 'none', 'line-join': 'round' },
+      filter: ['==', ['get', 'id'], NONE_ID],
+      paint: { 'line-color': '#38bdf8', 'line-width': 2.5 },
     },
     {
       id: 'vecinal-labels',
@@ -496,6 +542,13 @@ function poiPopupHtml(p: Record<string, unknown>): string {
     <div class="mt-1.5 text-xs text-slate-300">Fuente: ${esc(p.fuente ?? 'IDECOR')}</div>`;
 }
 
+/** Where the pin-drop flow should zoom and what "Usar el centro" drops. */
+interface PinHint {
+  nombre: string;
+  centroid: [number, number];
+  bbox: BBox;
+}
+
 type Draft = { initial: Partial<ReporteTerritorial> & { lat: number; lng: number }; editing: boolean };
 
 /* ------------------------------------------------------------- component */
@@ -509,8 +562,9 @@ export default function MapaApp() {
   const tooltipRef = useRef<HTMLDivElement>(null);
   const lastTipHtmlRef = useRef<string>('');
   const popupRef = useRef<maplibregl.Popup | null>(null);
-  const hoverIdRef = useRef<string | null>(null);
+  const hoverRef = useRef<{ source: string; id: string } | null>(null);
   const selectedPrevRef = useRef<string | null>(null);
+  const selectedMicroPrevRef = useRef<string | null>(null);
 
   const [data, setData] = useState<GeoData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -526,9 +580,13 @@ export default function MapaApp() {
   const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [inspectorOpen, setInspectorOpen] = useState(() => window.matchMedia('(min-width: 1280px)').matches);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [granularity, setGranularity] = useState<GranularidadMapa>('vecinales');
+  const [selectedMicroId, setSelectedMicroId] = useState<string | null>(null);
+  const [perfilFilter, setPerfilFilter] = useState<PerfilUrbano | null>(null);
+  const [microColorPerfil, setMicroColorPerfil] = useState(false);
   const [catActive, setCatActive] = useState<Set<CategoriaRelevamiento>>(() => new Set(CATEGORIAS.map((c) => c.id)));
   const [pinMode, setPinMode] = useState(false);
-  const [pinHint, setPinHint] = useState<VecinalFeature | null>(null);
+  const [pinHint, setPinHint] = useState<PinHint | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [detalleId, setDetalleId] = useState<string | null>(null);
 
@@ -542,6 +600,18 @@ export default function MapaApp() {
     for (const f of vecinales) m.set(f.properties.id, geometryBBox(f.geometry));
     return m;
   }, [vecinales]);
+
+  const microsectores: MicroFeature[] = useMemo(() => data?.microsectores.features ?? [], [data]);
+  const microBboxes = useMemo(() => {
+    const m = new Map<string, BBox>();
+    for (const f of microsectores) m.set(f.properties.id, geometryBBox(f.geometry));
+    return m;
+  }, [microsectores]);
+  const perfilCounts = useMemo(() => {
+    const c = Object.fromEntries(PERFILES.map((p) => [p, 0])) as Record<PerfilUrbano, number>;
+    for (const f of microsectores) c[f.properties.perfil]++;
+    return c;
+  }, [microsectores]);
 
   const summary: CitySummary | null = useMemo(() => {
     if (!data) return null;
@@ -571,6 +641,11 @@ export default function MapaApp() {
   const metric = lensDef.metricas[Math.min(metricIdx, lensDef.metricas.length - 1)] ?? null;
   const detalle = reportes.find((r) => r.id === detalleId) ?? null;
 
+  /* Microsector coloring: the lens metric when it exists at that level, else (or on request) the urban profile. */
+  const microMetric = useMemo(() => (metric ? microMetricFor(metric) : null), [metric]);
+  const microFallback = metric !== null && microMetric === null;
+  const microByPerfil = microColorPerfil || microFallback;
+
   /* ---- latest-value refs for map event handlers */
   const live = useRef({
     pinMode,
@@ -579,8 +654,13 @@ export default function MapaApp() {
     vecinales,
     reportes,
     isDesktop,
+    granularity,
+    microMetric: null as MetricDef | null,
+    microByPerfil: false,
+    perfilFilter: null as PerfilUrbano | null,
     onPin: (_lng: number, _lat: number) => {},
     onSelectVecinal: (_id: string | null) => {},
+    onSelectMicro: (_id: string | null) => {},
     onSelectReporte: (_id: string) => {},
   });
   live.current.pinMode = pinMode;
@@ -589,13 +669,16 @@ export default function MapaApp() {
   live.current.vecinales = vecinales;
   live.current.reportes = reportes;
   live.current.isDesktop = isDesktop;
+  live.current.granularity = granularity;
+  live.current.microMetric = microMetric;
+  live.current.microByPerfil = microByPerfil;
+  live.current.perfilFilter = perfilFilter;
 
   /* ---- actions */
-  const flyToVecinal = useCallback((id: string) => {
+  const flyToBBox = useCallback((bb: BBox, maxZoom = 15.5) => {
     const map = mapRef.current;
-    const bb = bboxes.get(id);
     const el = containerRef.current;
-    if (!map || !bb || !el) return;
+    if (!map || !el) return;
     const desktop = live.current.isDesktop;
     const h = el.clientHeight;
     map.fitBounds(
@@ -607,11 +690,19 @@ export default function MapaApp() {
         padding: desktop
           ? { top: 80, bottom: 60, left: 360, right: 400 }
           : { top: 70, bottom: Math.round(h * 0.55) + 10, left: 24, right: 24 },
-        maxZoom: 15.5,
+        maxZoom,
         duration: 900,
       },
     );
-  }, [bboxes]);
+  }, []);
+
+  const flyToVecinal = useCallback(
+    (id: string) => {
+      const bb = bboxes.get(id);
+      if (bb) flyToBBox(bb);
+    },
+    [bboxes, flyToBBox],
+  );
 
   const selectVecinal = useCallback(
     (id: string | null, fly: boolean) => {
@@ -624,6 +715,41 @@ export default function MapaApp() {
     },
     [flyToVecinal],
   );
+
+  /** Selecting a microsector always switches to microsector granularity (also from a Vecinal Ficha). */
+  const selectMicro = useCallback(
+    (id: string | null, fly: boolean) => {
+      if (id) {
+        setGranularity('microsectores');
+        setInspectorOpen(true);
+        if (!live.current.isDesktop) setDockOpen(false);
+        const bb = microBboxes.get(id);
+        if (fly && bb) flyToBBox(bb, 16.2);
+      }
+      setSelectedMicroId(id);
+    },
+    [microBboxes, flyToBBox],
+  );
+
+  const changeGranularity = (g: GranularidadMapa) => {
+    setGranularity(g);
+    if (g === 'vecinales') setSelectedMicroId(null);
+  };
+
+  /** "Desglosar barrio en el mapa": microsector view zoomed to the whole barrio, no sector selected. */
+  const drillVecinal = (id: string) => {
+    setGranularity('microsectores');
+    setSelectedMicroId(null);
+    setInspectorOpen(true);
+    if (!live.current.isDesktop) setDockOpen(false);
+    flyToVecinal(id);
+  };
+
+  const backToVecinal = (id: string) => {
+    setGranularity('vecinales');
+    setSelectedMicroId(null);
+    selectVecinal(id, true);
+  };
 
   const selectReporte = useCallback((r: ReporteTerritorial, fly = true) => {
     setDetalleId(r.id);
@@ -640,6 +766,7 @@ export default function MapaApp() {
     setDraft({ initial: { lat, lng }, editing: false });
   };
   live.current.onSelectVecinal = (id) => selectVecinal(id, false);
+  live.current.onSelectMicro = (id) => selectMicro(id, false);
   live.current.onSelectReporte = (id) => {
     const r = live.current.reportes.find((x) => x.id === id);
     if (r) selectReporte(r, false);
@@ -652,6 +779,17 @@ export default function MapaApp() {
     popupRef.current?.remove();
   };
 
+  const vecinalHint = (v: VecinalFeature): PinHint => ({
+    nombre: v.properties.nombre,
+    centroid: v.properties.centroid,
+    bbox: bboxes.get(v.properties.id) ?? geometryBBox(v.geometry),
+  });
+  const microHint = (m: MicroFeature): PinHint => ({
+    nombre: m.properties.nombre,
+    centroid: m.properties.centroid,
+    bbox: microBboxes.get(m.properties.id) ?? geometryBBox(m.geometry),
+  });
+
   const openDock = (o: boolean) => {
     setDockOpen(o);
     if (o && !isDesktop) setInspectorOpen(false);
@@ -661,7 +799,7 @@ export default function MapaApp() {
     if (o && !isDesktop) setDockOpen(false);
   };
 
-  const startPin = (hint: VecinalFeature | null) => {
+  const startPin = (hint: PinHint | null) => {
     setPinHint(hint);
     setPinMode(true);
     setDetalleId(null);
@@ -670,7 +808,7 @@ export default function MapaApp() {
       setDockOpen(false);
       setInspectorOpen(false);
     }
-    if (hint) flyToVecinal(hint.properties.id);
+    if (hint) flyToBBox(hint.bbox);
   };
 
   /* ---- load GeoJSON */
@@ -724,11 +862,26 @@ export default function MapaApp() {
       if (tooltipRef.current) tooltipRef.current.style.display = 'none';
       lastTipHtmlRef.current = '';
     };
-    const setHover = (id: string | null) => {
-      if (hoverIdRef.current === id) return;
-      if (hoverIdRef.current) map.setFeatureState({ source: 'vecinales', id: hoverIdRef.current }, { hover: false });
-      if (id) map.setFeatureState({ source: 'vecinales', id }, { hover: true });
-      hoverIdRef.current = id;
+    const setHover = (next: { source: string; id: string } | null) => {
+      const cur = hoverRef.current;
+      if (cur?.source === next?.source && cur?.id === next?.id) return;
+      if (cur) map.setFeatureState(cur, { hover: false });
+      if (next) map.setFeatureState(next, { hover: true });
+      hoverRef.current = next;
+    };
+    /** Padded query so the street gaps between blocks of the same sector don't drop the hover. */
+    const queryMicro = (pt: maplibregl.Point) => {
+      const pad = 4;
+      const f = live.current.perfilFilter;
+      return map
+        .queryRenderedFeatures(
+          [
+            [pt.x - pad, pt.y - pad],
+            [pt.x + pad, pt.y + pad],
+          ],
+          { layers: ['microsectores-fill'] },
+        )
+        .find((x) => !f || x.properties.perfil === f);
     };
     const queryAt = (pt: maplibregl.Point) => {
       const pad = 6;
@@ -757,10 +910,12 @@ export default function MapaApp() {
         setHover(null);
         return;
       }
+      const micro = L.granularity === 'microsectores';
       const hit = pick(queryAt(e.point));
-      const vec = map.queryRenderedFeatures(e.point, { layers: ['vecinales-fill'] })[0];
-      setHover(vec ? String(vec.properties.id) : null);
-      canvas.style.cursor = hit || vec ? 'pointer' : '';
+      const vec = micro ? undefined : map.queryRenderedFeatures(e.point, { layers: ['vecinales-fill'] })[0];
+      const mic = micro ? queryMicro(e.point) : undefined;
+      setHover(mic ? { source: 'microsectores', id: String(mic.properties.id) } : vec ? { source: 'vecinales', id: String(vec.properties.id) } : null);
+      canvas.style.cursor = hit || vec || mic ? 'pointer' : '';
 
       let html = '';
       if (hit) {
@@ -768,6 +923,20 @@ export default function MapaApp() {
         if (hit.layer.id === 'relevamiento-circles') html = `<div class="font-semibold">${esc(p.titulo)}</div><div class="text-slate-300">${esc(p.vecinalNombre ?? 'Sin vecinal')} · severidad ${esc(p.severidad)}</div>`;
         else if (hit.layer.id === 'calles-tierra') html = `<div class="font-semibold">${esc(p.nombre || 'Calle sin nombre')}</div><div class="text-slate-300">${esc(SURFACE_TIPO[String(p.surface)]?.label ?? 'Sin pavimentar')} · clic para ver servicios</div>`;
         else html = `<div class="font-semibold">${esc(p.nombre)}</div><div class="text-slate-300">${esc(POI_TIPO_LABEL[p.tipo] ?? p.tipo)}${p.direccion ? ' · ' + esc(p.direccion) : ''}</div>`;
+      } else if (mic) {
+        const p = mic.properties;
+        const mm = L.microByPerfil ? null : L.microMetric;
+        const col = PERFIL_COLORS[p.perfil as PerfilUrbano] ?? '#94a3b8';
+        let line: string;
+        if (mm) {
+          const val = p[mm.prop] as number | null;
+          line = `${esc(mm.label)}: <span class="font-mono-num text-slate-100">${val === null ? 'Sin dato' : `${fmtNum(val, mm.decimales)} ${esc(mm.unidad)}`}</span>`;
+        } else {
+          line = `Índice de brecha: <span class="font-mono-num text-slate-100">${fmtNum(Number(p.indice_brecha), 1)} pts</span>`;
+        }
+        html = `<div class="font-semibold">${esc(p.nombre)}</div>
+          <div class="mt-1"><span class="inline-flex items-center rounded-full border px-1.5 py-px text-xs font-semibold" style="color:${col};border-color:${col}88;background:${col}24">${esc(p.perfil)}</span></div>
+          <div class="mt-1 text-slate-300">${fmtNum(Number(p.manzanas_cant))} manzanas</div><div class="text-slate-300">${line}</div>`;
       } else if (vec) {
         const v = L.vecinales.find((x) => x.properties.id === vec.properties.id);
         if (v) {
@@ -824,6 +993,11 @@ export default function MapaApp() {
         popupRef.current = new maplibregl.Popup({ closeButton: true, maxWidth: '320px', offset: 10 }).setLngLat(e.lngLat).setHTML(html).addTo(map);
         return;
       }
+      if (L.granularity === 'microsectores') {
+        const mic = queryMicro(e.point);
+        L.onSelectMicro(mic ? String(mic.properties.id) : null);
+        return;
+      }
       const vec = map.queryRenderedFeatures(e.point, { layers: ['vecinales-fill'] })[0];
       L.onSelectVecinal(vec ? String(vec.properties.id) : null);
     });
@@ -845,15 +1019,59 @@ export default function MapaApp() {
       map.setPaintProperty('vecinales-fill', 'fill-color', '#0f172a');
       map.setPaintProperty('vecinales-fill', 'fill-opacity', state(0.4, 0.34, 0.14));
     }
+    const micro = granularity === 'microsectores';
     map.setPaintProperty('vecinales-line', 'line-color', theme.vecinalLine);
-    map.setPaintProperty('vecinales-line', 'line-opacity', metric ? theme.vecinalLineOpacity : Math.min(1, theme.vecinalLineOpacity + 0.2));
+    // In microsector mode the barrio outlines stay on top and a bit stronger so barrio limits remain clear.
+    map.setPaintProperty(
+      'vecinales-line',
+      'line-opacity',
+      micro ? Math.min(1, theme.vecinalLineOpacity + 0.2) : metric ? theme.vecinalLineOpacity : Math.min(1, theme.vecinalLineOpacity + 0.2),
+    );
+    map.setPaintProperty('vecinales-line', 'line-width', micro ? 1.8 : ex(['case', ['boolean', ['feature-state', 'hover'], false], 2.2, 0.9]));
     map.setPaintProperty('calles-pav-minor', 'line-color', theme.callesPav);
     map.setPaintProperty('calles-pav-major', 'line-color', theme.callesPav);
     for (const id of ['vecinal-labels', 'salud-label', 'seguridad-label']) {
       map.setPaintProperty(id, 'text-color', theme.labelColor);
       map.setPaintProperty(id, 'text-halo-color', theme.labelHalo);
     }
-  }, [layersReady, metric, basemap]);
+  }, [layersReady, metric, basemap, granularity]);
+
+  /* ---- microsector choropleth paint (metric ramp, urban profile, or dimmed by profile filter) */
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !layersReady) return;
+    const theme = BASEMAP_BY_ID[basemap].theme;
+    const state = (sel: number, hov: number, base: number) =>
+      ex(['case', ['boolean', ['feature-state', 'selected'], false], sel, ['boolean', ['feature-state', 'hover'], false], hov, base]);
+    const color = microByPerfil ? perfilColorExpression() : microMetric ? fillColorExpression(microMetric) : '#0f172a';
+    let fillOpacity: number | ExpressionSpecification = metric === null ? state(0.4, 0.34, 0.14) : state(0.8, 0.76, 0.6);
+    let lineOpacity: number | ExpressionSpecification = Math.max(0.35, theme.vecinalLineOpacity * 0.65);
+    if (perfilFilter) {
+      const off = ['!=', ['get', 'perfil'], perfilFilter];
+      fillOpacity = ex(['case', off, 0.05, fillOpacity]);
+      lineOpacity = ex(['case', off, 0.1, lineOpacity]);
+    }
+    map.setPaintProperty('microsectores-fill', 'fill-color', color);
+    map.setPaintProperty('microsectores-fill', 'fill-opacity', fillOpacity);
+    map.setPaintProperty('microsectores-line', 'line-color', theme.vecinalLine);
+    map.setPaintProperty('microsectores-line', 'line-opacity', lineOpacity);
+  }, [layersReady, basemap, metric, microMetric, microByPerfil, perfilFilter]);
+
+  /* ---- granularity switch: only layout visibility changes, sources stay loaded */
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !layersReady) return;
+    const micro = granularity === 'microsectores';
+    const setVis = (ids: string[], vis: 'visible' | 'none') => ids.forEach((id) => map.setLayoutProperty(id, 'visibility', vis));
+    setVis(['vecinales-fill', 'vecinales-sel', 'vecinales-sel-casing'], micro ? 'none' : 'visible');
+    setVis(['microsectores-fill', 'microsectores-line', 'microsectores-sel', 'microsectores-sel-casing'], micro ? 'visible' : 'none');
+    const cur = hoverRef.current;
+    if (cur) map.setFeatureState(cur, { hover: false });
+    hoverRef.current = null;
+    popupRef.current?.remove();
+    if (tooltipRef.current) tooltipRef.current.style.display = 'none';
+    lastTipHtmlRef.current = '';
+  }, [layersReady, granularity]);
 
   /* ---- basemap switching: only toggles raster visibility, never touches data layers */
   useEffect(() => {
@@ -901,6 +1119,17 @@ export default function MapaApp() {
     map.setFilter('vecinales-sel', f);
     map.setFilter('vecinales-sel-casing', f);
   }, [layersReady, selectedId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !layersReady) return;
+    if (selectedMicroPrevRef.current) map.setFeatureState({ source: 'microsectores', id: selectedMicroPrevRef.current }, { selected: false });
+    if (selectedMicroId) map.setFeatureState({ source: 'microsectores', id: selectedMicroId }, { selected: true });
+    selectedMicroPrevRef.current = selectedMicroId;
+    const f = ['==', ['get', 'id'], selectedMicroId ?? NONE_ID] as FilterSpecification;
+    map.setFilter('microsectores-sel', f);
+    map.setFilter('microsectores-sel-casing', f);
+  }, [layersReady, selectedMicroId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -953,6 +1182,7 @@ export default function MapaApp() {
   const resetView = () => {
     mapRef.current?.easeTo({ center: RIO_CUARTO_CENTER, zoom: RIO_CUARTO_ZOOM, bearing: 0, pitch: is3D ? 40 : 0, duration: 800 });
     setSelectedId(null);
+    setSelectedMicroId(null);
   };
 
   const saveDraft = (r: ReporteTerritorial) => {
@@ -1002,6 +1232,44 @@ export default function MapaApp() {
           <span className="sm:hidden">{pinMode ? 'Cancelar' : 'Registrar'}</span>
         </button>
 
+        <div className="pointer-events-auto h-9 inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0e141e]/[0.97] border border-slate-700/85 shadow-lg [transform:translateZ(0)] [backface-visibility:hidden]" role="radiogroup" aria-label="Granularidad del mapa">
+          {(
+            [
+              { id: 'vecinales', label: '63 Vecinales', short: '63 Vec.' },
+              { id: 'microsectores', label: '185 Microsectores', short: '185 Micro' },
+            ] as const
+          ).map((g) => (
+            <button
+              key={g.id}
+              role="radio"
+              aria-checked={granularity === g.id}
+              onClick={() => changeGranularity(g.id)}
+              title={g.id === 'vecinales' ? '63 vecinales oficiales' : '185 microsectores urbanos (3.188 manzanas oficiales IDECOR)'}
+              className={`h-8 px-2.5 rounded-md text-xs font-medium transition-colors ${
+                granularity === g.id ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              {isWide ? g.label : g.short}
+            </button>
+          ))}
+        </div>
+
+        {granularity === 'microsectores' && (
+          <button
+            onClick={() => setMicroColorPerfil((v) => !v)}
+            aria-pressed={microByPerfil}
+            disabled={microFallback}
+            title={microFallback ? 'Esta lente no existe a nivel microsector: se colorea por Perfil Urbano' : 'Alternar entre la métrica de la lente y el Perfil Urbano'}
+            className={`pointer-events-auto h-9 px-3 rounded-lg border text-xs font-semibold shadow-lg transition-colors [transform:translateZ(0)] [backface-visibility:hidden] ${
+              microByPerfil
+                ? 'bg-sky-500/25 border-sky-400/60 text-sky-100'
+                : 'bg-[#0e141e]/[0.97] border-slate-700/85 text-slate-200 hover:bg-slate-800'
+            } ${microFallback ? 'cursor-default' : ''}`}
+          >
+            {isWide ? 'Color por Perfil Urbano' : 'Perfil'}
+          </button>
+        )}
+
         <div className="pointer-events-auto h-9 inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0e141e]/[0.97] border border-slate-700/85 shadow-lg [transform:translateZ(0)] [backface-visibility:hidden]" role="radiogroup" aria-label="Mapa base">
           {BASEMAPS.map((b) => (
             <button
@@ -1029,12 +1297,12 @@ export default function MapaApp() {
           <div className="pointer-events-auto max-w-md rounded-lg border border-sky-400/50 bg-[#0e141e]/[0.98] px-3 py-2 shadow-xl text-[13px] text-slate-200 flex items-center gap-2.5 [transform:translateZ(0)]">
             <Crosshair className="w-4 h-4 text-sky-400 shrink-0" />
             <span className="leading-snug">
-              Hacé clic en el mapa para ubicar el problema{pinHint ? <> en <b className="text-white">{pinHint.properties.nombre}</b></> : ''}. <span className="text-slate-300">Esc para cancelar.</span>
+              Hacé clic en el mapa para ubicar el problema{pinHint ? <> en <b className="text-white">{pinHint.nombre}</b></> : ''}. <span className="text-slate-300">Esc para cancelar.</span>
             </span>
             {pinHint && (
               <button
                 className="shrink-0 px-2 py-1 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-100 text-xs font-medium hover:bg-sky-500/30"
-                onClick={() => live.current.onPin(pinHint.properties.centroid[0], pinHint.properties.centroid[1])}
+                onClick={() => live.current.onPin(pinHint.centroid[0], pinHint.centroid[1])}
               >
                 Usar el centro
               </button>
@@ -1089,11 +1357,33 @@ export default function MapaApp() {
         reportes={reportes}
         selectedId={selectedId}
         onSelect={selectVecinal}
-        onAddHere={(v) => startPin(v)}
+        onAddHere={(v) => startPin(vecinalHint(v))}
         onSelectReporte={(r) => selectReporte(r, true)}
+        granularity={granularity}
+        microsectores={microsectores}
+        selectedMicroId={selectedMicroId}
+        onSelectMicro={selectMicro}
+        onBackToVecinal={backToVecinal}
+        onDrillVecinal={drillVecinal}
+        onAddHereMicro={(m) => startPin(microHint(m))}
+        perfilFilter={perfilFilter}
+        onPerfilFilter={setPerfilFilter}
+        perfilCounts={perfilCounts}
       />
 
-      <Legend lens={lens} metric={metric} counts={counts} layers={layers} style={{ left: isDesktop && dockOpen ? 344 : 12 }} />
+      <Legend
+        lens={lens}
+        metric={metric}
+        counts={counts}
+        layers={layers}
+        style={{ left: isDesktop && dockOpen ? 344 : 12 }}
+        granularity={granularity}
+        microMetric={microMetric}
+        microByPerfil={microByPerfil}
+        microFallback={microFallback}
+        perfilCounts={perfilCounts}
+        perfilFilter={perfilFilter}
+      />
 
       {/* report detail card */}
       {detalle && (

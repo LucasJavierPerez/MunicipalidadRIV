@@ -34,6 +34,45 @@ export interface VecinalProps {
   indice_brecha: number;
 }
 
+export type PerfilUrbano =
+  | 'Consolidado'
+  | 'En Consolidación'
+  | 'Déficit Vial'
+  | 'Déficit Gas / Luz'
+  | 'Déficit Sanitario'
+  | 'Déficit Integral';
+
+export interface MicrosectorProps {
+  id: string;
+  vecinal_id: string;
+  vecinal_nombre: string;
+  sector_label: string;
+  nombre: string;
+  perfil: PerfilUrbano;
+  zonificacion: string;
+  centroid: [number, number];
+  manzanas_cant: number;
+  area_ha: number;
+  cuadras_est: number;
+  cuadras_sin_pav: number;
+  cuadras_sin_cloacas: number;
+  cuadras_sin_agua: number;
+  cuadras_sin_luz: number;
+  pct_pavimentado: number;
+  pct_cordon_cuneta: number;
+  pct_tierra_total: number;
+  pct_agua: number;
+  pct_cloacas: number;
+  pct_gas: number;
+  pct_luminarias: number;
+  deficit_servicios_pct: number;
+  dist_dispensario_km: number;
+  dist_comisaria_km: number;
+  indice_brecha: number;
+}
+
+export type GranularidadMapa = 'vecinales' | 'microsectores';
+
 export type CategoriaRelevamiento =
   | 'delincuencia'
   | 'calle_deteriorada'

@@ -1,8 +1,11 @@
 import type { Feature, FeatureCollection, Geometry, LineString, MultiPolygon, Point, Polygon, Position } from 'geojson';
-import type { VecinalProps } from '../types/mapa';
+import type { MicrosectorProps, VecinalProps } from '../types/mapa';
 
 export type VecinalFeature = Feature<Polygon | MultiPolygon, VecinalProps>;
 export type VecinalCollection = FeatureCollection<Polygon | MultiPolygon, VecinalProps>;
+
+export type MicroFeature = Feature<Polygon | MultiPolygon, MicrosectorProps>;
+export type MicroCollection = FeatureCollection<Polygon | MultiPolygon, MicrosectorProps>;
 
 /* ---------------------------------------------------------------- bounds */
 

@@ -1,11 +1,15 @@
 import type { ExpressionSpecification } from 'maplibre-gl';
-import type { CategoriaRelevamiento, MapaLensId, SeveridadRelevamiento, VecinalProps } from '../types/mapa';
+import type { CategoriaRelevamiento, MapaLensId, MicrosectorProps, PerfilUrbano, SeveridadRelevamiento, VecinalProps } from '../types/mapa';
 import { fmtNum } from './format';
 
 /* ------------------------------------------------------------ constants */
 
 /** Supuesto de costo de pavimentación por cuadra (ARS). Conecta el mapa con el módulo de Presupuesto. */
 export const COSTO_CUADRA_PESOS = 85_000_000;
+/** Agua + cloacas por cuadra cuando faltan ambas redes (ARS). Se reparte 50/50 entre ambas al itemizar. */
+export const COSTO_AGUA_CLOACAS_CUADRA_PESOS = 26_000_000;
+/** Alumbrado LED por cuadra (ARS). */
+export const COSTO_LED_CUADRA_PESOS = 5_500_000;
 /** Presupuesto bruto vigente 2026 (simulador_base.presupuesto_bruto_vigente en presupuesto_web.json). */
 export const PRESUPUESTO_VIGENTE_PESOS = 236_828_802_935.78;
 
@@ -28,6 +32,7 @@ export const GEO_FILES = {
   verdes: 'espacios_verdes.geojson',
   agua: 'cursos_agua.geojson',
   redesBounds: 'redes_bounds.json',
+  microsectores: 'microsectores.geojson',
 } as const;
 
 /** Official utility network rasters (SIG Municipal / EMOS). Georeferenced with redes_bounds.json. */
@@ -341,6 +346,75 @@ export function metricColor(m: MetricDef, v: number | null | undefined): string 
     if (v <= s[i][0]) return s[i][1];
   }
   return s[s.length - 1][1];
+}
+
+/* ----------------------------------------------------------- microsectores */
+
+/** Urban profiles in display order (most to least critical). */
+export const PERFILES: PerfilUrbano[] = [
+  'Déficit Integral',
+  'Déficit Vial',
+  'Déficit Sanitario',
+  'Déficit Gas / Luz',
+  'En Consolidación',
+  'Consolidado',
+];
+
+export const PERFIL_COLORS: Record<PerfilUrbano, string> = {
+  'Déficit Integral': '#ef4444',
+  'Déficit Sanitario': '#f97316',
+  'Déficit Vial': '#f59e0b',
+  'Déficit Gas / Luz': '#eab308',
+  'En Consolidación': '#38bdf8',
+  Consolidado: '#10b981',
+};
+
+/** MapLibre `fill-color` expression keyed by the `perfil` property of a microsector. */
+export function perfilColorExpression(): ExpressionSpecification {
+  const e: unknown[] = ['match', ['get', 'perfil']];
+  for (const p of PERFILES) e.push(p, PERFIL_COLORS[p]);
+  e.push(NO_DATA_COLOR);
+  return e as unknown as ExpressionSpecification;
+}
+
+/** Metric properties that also exist on every microsector feature. */
+const MICRO_PROPS: ReadonlySet<string> = new Set<keyof MicrosectorProps & keyof VecinalProps>([
+  'indice_brecha',
+  'deficit_servicios_pct',
+  'pct_agua',
+  'pct_cloacas',
+  'pct_gas',
+  'pct_luminarias',
+  'pct_tierra_total',
+  'dist_dispensario_km',
+  'dist_comisaria_km',
+]);
+
+/**
+ * Equivalent of a vecinal metric at microsector level. Road metrics (km / % of relevada tierra) map to
+ * `pct_tierra_total`. Returns null when the lens has no microsector counterpart (e.g. green space),
+ * so the caller can fall back to coloring by urban profile.
+ */
+export function microMetricFor(m: MetricDef): MetricDef | null {
+  if (MICRO_PROPS.has(m.prop)) return m;
+  if (m.prop === 'pct_tierra_relevado' || m.prop === 'calles_km_tierra_ripio') {
+    return {
+      id: 'micro_tierra',
+      label: '% sin pavimentar',
+      prop: 'pct_tierra_total',
+      stops: [
+        [0, '#334155'],
+        [10, '#fcd34d'],
+        [30, '#f59e0b'],
+        [60, '#ea580c'],
+        [100, '#991b1b'],
+      ],
+      unidad: '%',
+      decimales: 1,
+      sentido: 'mayor_peor',
+    };
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------ categories */

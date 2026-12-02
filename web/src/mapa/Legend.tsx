@@ -1,6 +1,6 @@
 import { Database } from 'lucide-react';
-import type { CategoriaRelevamiento, MapaLensId } from '../types/mapa';
-import { CATEGORIAS, LENS_BY_ID, NO_DATA_COLOR, REDES, SURFACE_COLORS, formatMetric, type MetricDef, type OverlayId } from './lenses';
+import type { CategoriaRelevamiento, GranularidadMapa, MapaLensId, PerfilUrbano } from '../types/mapa';
+import { CATEGORIAS, LENS_BY_ID, NO_DATA_COLOR, PERFILES, PERFIL_COLORS, REDES, SURFACE_COLORS, formatMetric, type MetricDef, type OverlayId } from './lenses';
 import { fmtNum } from './format';
 
 interface Props {
@@ -9,6 +9,15 @@ interface Props {
   counts: Record<CategoriaRelevamiento, number>;
   layers: Record<OverlayId, boolean>;
   style?: React.CSSProperties;
+  granularity?: GranularidadMapa;
+  /** Lens metric translated to microsector level (null when the lens has no microsector counterpart). */
+  microMetric?: MetricDef | null;
+  /** Microsectores are colored by urban profile (user toggle or lens fallback). */
+  microByPerfil?: boolean;
+  /** True when the profile coloring is forced because the active lens has no microsector metric. */
+  microFallback?: boolean;
+  perfilCounts?: Record<PerfilUrbano, number>;
+  perfilFilter?: PerfilUrbano | null;
 }
 
 function gradient(m: MetricDef): string {
@@ -26,8 +35,24 @@ function LineKey({ color, label }: { color: string; label: string }) {
   );
 }
 
-export default function Legend({ lens, metric, counts, layers, style }: Props) {
+export default function Legend({
+  lens,
+  metric: lensMetric,
+  counts,
+  layers,
+  style,
+  granularity = 'vecinales',
+  microMetric = null,
+  microByPerfil = false,
+  microFallback = false,
+  perfilCounts,
+  perfilFilter = null,
+}: Props) {
   const def = LENS_BY_ID[lens];
+  const micro = granularity === 'microsectores';
+  // Profile palette replaces the ramp only when the lens actually paints a choropleth.
+  const perfilMode = micro && lensMetric !== null && microByPerfil;
+  const metric = micro ? (perfilMode ? null : microMetric) : lensMetric;
   const lo = metric?.stops[0][0] ?? 0;
   const hi = metric?.stops[metric.stops.length - 1][0] ?? 0;
   const mid = (lo + hi) / 2;
@@ -39,9 +64,29 @@ export default function Legend({ lens, metric, counts, layers, style }: Props) {
       style={style}
       aria-label="Leyenda"
     >
-      <div className="text-[13px] font-semibold text-slate-50 leading-snug">{metric ? metric.label : def.nombre}</div>
+      <div className="text-[13px] font-semibold text-slate-50 leading-snug">
+        {perfilMode ? 'Perfil Urbano del microsector' : metric ? metric.label : def.nombre}
+      </div>
 
-      {metric ? (
+      {perfilMode ? (
+        <div className="mt-2 space-y-1">
+          {PERFILES.map((p) => {
+            const dim = perfilFilter !== null && perfilFilter !== p;
+            return (
+              <div key={p} className={`flex items-center gap-2 text-xs text-slate-200 ${dim ? 'opacity-40' : ''}`}>
+                <span className="w-3 h-3 rounded-sm shrink-0" style={{ background: PERFIL_COLORS[p] }} />
+                <span className="flex-1 truncate">{p}</span>
+                {perfilCounts && <span className="font-mono-num text-slate-300">{fmtNum(perfilCounts[p])}</span>}
+              </div>
+            );
+          })}
+          {microFallback && (
+            <div className="pt-1 text-xs text-amber-200 leading-snug">
+              «{def.nombre}» no existe a nivel microsector: se colorea por Perfil Urbano.
+            </div>
+          )}
+        </div>
+      ) : metric ? (
         <>
           <div className="mt-2 h-3 rounded-sm border border-white/10" style={{ background: gradient(metric) }} />
           <div className="mt-1 flex justify-between text-xs font-mono-num text-slate-200">
@@ -99,6 +144,12 @@ export default function Legend({ lens, metric, counts, layers, style }: Props) {
           <div className="flex items-center gap-2 text-xs text-slate-200">
             <span className="w-2.5 h-2.5 rounded-full ring-1 ring-white/80 bg-orange-500" /> Bomberos voluntarios (2)
           </div>
+        </div>
+      )}
+
+      {micro && (
+        <div className="mt-2.5 pt-2 border-t border-slate-700/70 text-xs text-slate-300 leading-snug">
+          185 microsectores (3.188 manzanas oficiales IDECOR)
         </div>
       )}
 

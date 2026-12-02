@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ChevronRight,
   GraduationCap,
   HeartPulse,
   Landmark,
+  Layers,
   MapPinPlus,
   Route,
   Search,
@@ -14,9 +15,21 @@ import {
   Droplets,
   X,
 } from 'lucide-react';
-import type { ReporteTerritorial } from '../types/mapa';
-import { CATEGORIA_BY_ID, COSTO_CUADRA_PESOS, LENS_BY_ID, PRESUPUESTO_VIGENTE_PESOS, REDES, SURFACE_COLORS, metricColor } from './lenses';
-import type { VecinalFeature } from './geoUtils';
+import type { GranularidadMapa, PerfilUrbano, ReporteTerritorial } from '../types/mapa';
+import {
+  CATEGORIA_BY_ID,
+  COSTO_AGUA_CLOACAS_CUADRA_PESOS,
+  COSTO_CUADRA_PESOS,
+  COSTO_LED_CUADRA_PESOS,
+  LENS_BY_ID,
+  PERFILES,
+  PERFIL_COLORS,
+  PRESUPUESTO_VIGENTE_PESOS,
+  REDES,
+  SURFACE_COLORS,
+  metricColor,
+} from './lenses';
+import type { MicroFeature, VecinalFeature } from './geoUtils';
 import { fmtFecha, fmtKm, fmtNum, fmtPesosM, norm } from './format';
 
 export interface CitySummary {
@@ -43,6 +56,17 @@ interface Props {
   onSelect: (id: string | null, fly: boolean) => void;
   onAddHere: (v: VecinalFeature) => void;
   onSelectReporte: (r: ReporteTerritorial) => void;
+  granularity: GranularidadMapa;
+  microsectores: MicroFeature[];
+  selectedMicroId: string | null;
+  /** Selects a microsector (switching the map to microsector granularity) and optionally flies to it. */
+  onSelectMicro: (id: string | null, fly: boolean) => void;
+  onBackToVecinal: (vecinalId: string) => void;
+  onDrillVecinal: (vecinalId: string) => void;
+  onAddHereMicro: (m: MicroFeature) => void;
+  perfilFilter: PerfilUrbano | null;
+  onPerfilFilter: (p: PerfilUrbano | null) => void;
+  perfilCounts: Record<PerfilUrbano, number>;
 }
 
 type SortId = 'brecha' | 'servicios' | 'tierra' | 'comisaria' | 'dispensario' | 'verde' | 'az';
@@ -125,6 +149,47 @@ const SORTS: SortDef[] = [
   },
 ];
 
+type MicroSortId = 'brecha' | 'servicios' | 'tierra' | 'manzanas';
+
+interface MicroSortDef {
+  id: MicroSortId;
+  label: string;
+  get: (m: MicroFeature) => number;
+  fmt: (m: MicroFeature) => string;
+  color: (m: MicroFeature) => string;
+}
+
+const MICRO_SORTS: MicroSortDef[] = [
+  {
+    id: 'brecha',
+    label: 'Mayor brecha',
+    get: (m) => m.properties.indice_brecha,
+    fmt: (m) => `${fmtNum(m.properties.indice_brecha, 1)} pts`,
+    color: (m) => metricColor(BRECHA_METRIC, m.properties.indice_brecha),
+  },
+  {
+    id: 'servicios',
+    label: 'Mayor déficit de servicios',
+    get: (m) => m.properties.deficit_servicios_pct,
+    fmt: (m) => `${fmtNum(m.properties.deficit_servicios_pct, 1)} %`,
+    color: (m) => metricColor(SERVICIOS_METRIC, m.properties.deficit_servicios_pct),
+  },
+  {
+    id: 'tierra',
+    label: 'Más tierra sin pavimentar',
+    get: (m) => m.properties.pct_tierra_total,
+    fmt: (m) => `${fmtNum(m.properties.pct_tierra_total, 1)} %`,
+    color: () => '#f59e0b',
+  },
+  {
+    id: 'manzanas',
+    label: 'Más manzanas',
+    get: (m) => m.properties.manzanas_cant,
+    fmt: (m) => `${fmtNum(m.properties.manzanas_cant)} mz`,
+    color: () => '#38bdf8',
+  },
+];
+
 /* ---------------------------------------------------------------- shared */
 
 function Kpi({ label, value, sub, tone = 'text-slate-100' }: { label: string; value: string; sub?: string; tone?: string }) {
@@ -182,11 +247,41 @@ function brechaLabel(v: number): { text: string; tone: string } {
   return { text: 'Brecha baja', tone: 'text-emerald-300' };
 }
 
+function PerfilPill({ perfil, small }: { perfil: PerfilUrbano; small?: boolean }) {
+  const c = PERFIL_COLORS[perfil];
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border font-semibold whitespace-nowrap ${small ? 'px-1.5 py-px text-[11px]' : 'px-2 py-0.5 text-xs'}`}
+      style={{ color: c, borderColor: `${c}88`, background: `${c}22` }}
+    >
+      {perfil}
+    </span>
+  );
+}
+
+/** Pesos -> "$85 M", keeping one decimal only when the amount is not a whole number of millions. */
+const money = (pesos: number) => fmtPesosM(pesos, pesos % 1e6 === 0 ? 0 : 1);
+
 /* ------------------------------------------------------------- component */
 
 export default function VecinalInspector(p: Props) {
   const [query, setQuery] = useState('');
   const [sortId, setSortId] = useState<SortId>('brecha');
+  const [microQuery, setMicroQuery] = useState('');
+  const [microSortId, setMicroSortId] = useState<MicroSortId>('brecha');
+  /** Restricts the microsector ranking to one barrio ("Desglosar barrio en el mapa"). */
+  const [barrioFilter, setBarrioFilter] = useState<string | null>(null);
+
+  const microMode = p.granularity === 'microsectores';
+  const microSort = MICRO_SORTS.find((x) => x.id === microSortId)!;
+  const selectedMicro = useMemo(
+    () => (microMode ? p.microsectores.find((m) => m.properties.id === p.selectedMicroId) ?? null : null),
+    [microMode, p.microsectores, p.selectedMicroId],
+  );
+
+  useEffect(() => {
+    if (!microMode) setBarrioFilter(null);
+  }, [microMode]);
 
   const sort = SORTS.find((s) => s.id === sortId)!;
   const selected = useMemo(() => p.vecinales.find((v) => v.properties.id === p.selectedId) ?? null, [p.vecinales, p.selectedId]);
@@ -238,6 +333,40 @@ export default function VecinalInspector(p: Props) {
     return list;
   }, [p.vecinales, query, sort]);
 
+  const microBrechaRank = useMemo(() => {
+    const m = new Map<string, number>();
+    [...p.microsectores].sort((a, b) => b.properties.indice_brecha - a.properties.indice_brecha).forEach((x, i) => m.set(x.properties.id, i + 1));
+    return m;
+  }, [p.microsectores]);
+
+  const microRanking = useMemo(() => {
+    const q = norm(microQuery);
+    const list = p.microsectores.filter((m) => {
+      const x = m.properties;
+      if (p.perfilFilter && x.perfil !== p.perfilFilter) return false;
+      if (barrioFilter && x.vecinal_id !== barrioFilter) return false;
+      return !q || norm(x.nombre).includes(q);
+    });
+    const maxV = Math.max(1e-9, ...list.map((m) => microSort.get(m)));
+    return list
+      .map((m) => ({ m, raw: microSort.get(m), frac: Math.max(0.02, Math.min(1, microSort.get(m) / maxV)) }))
+      .sort((a, b) => b.raw - a.raw);
+  }, [p.microsectores, p.perfilFilter, barrioFilter, microQuery, microSort]);
+
+  const barrioFilterNombre = useMemo(
+    () => (barrioFilter ? p.vecinales.find((v) => v.properties.id === barrioFilter)?.properties.nombre ?? barrioFilter : null),
+    [barrioFilter, p.vecinales],
+  );
+
+  /** Microsectores of the selected vecinal, worst gap first. */
+  const selectedMicros = useMemo(
+    () =>
+      selected && !microMode
+        ? p.microsectores.filter((m) => m.properties.vecinal_id === selected.properties.id).sort((a, b) => b.properties.indice_brecha - a.properties.indice_brecha)
+        : [],
+    [p.microsectores, selected, microMode],
+  );
+
   if (!p.open) {
     return (
       <button
@@ -246,14 +375,34 @@ export default function VecinalInspector(p: Props) {
         aria-label="Abrir explorador"
       >
         <Compass className="w-4 h-4 text-emerald-400" />
-        <span className="hidden sm:inline">{selected ? selected.properties.nombre : 'Explorador'}</span>
+        <span className="hidden sm:inline">{selectedMicro ? selectedMicro.properties.nombre : selected && !microMode ? selected.properties.nombre : 'Explorador'}</span>
       </button>
     );
   }
 
   const header = (
     <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-800/90 shrink-0">
-      {selected ? (
+      {selectedMicro ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button onClick={() => p.onSelectMicro(null, false)} className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white">
+            <ArrowLeft className="w-3.5 h-3.5" /> Ranking
+          </button>
+          <button
+            onClick={() => p.onBackToVecinal(selectedMicro.properties.vecinal_id)}
+            className="inline-flex items-center gap-1.5 text-xs text-sky-200 hover:text-white"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Ver barrio completo (Vecinal)
+          </button>
+        </div>
+      ) : microMode ? (
+        <div className="flex items-center gap-2">
+          <Layers className="w-4 h-4 text-sky-400" />
+          <div>
+            <div className="text-sm font-semibold text-slate-100 leading-tight">Microsectores Urbanos</div>
+            <div className="text-xs text-slate-300">{fmtNum(p.microsectores.length)} sectores · 3.188 manzanas IDECOR</div>
+          </div>
+        </div>
+      ) : selected ? (
         <button onClick={() => p.onSelect(null, false)} className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white">
           <ArrowLeft className="w-3.5 h-3.5" /> Volver al ranking
         </button>
@@ -279,8 +428,39 @@ export default function VecinalInspector(p: Props) {
     >
       {header}
       <div className="overflow-y-auto min-h-0 flex-1 p-2.5 space-y-3">
-        {selected ? (
+        {microMode ? (
+          selectedMicro ? (
+            <MicroFicha
+              m={selectedMicro}
+              rank={microBrechaRank.get(selectedMicro.properties.id) ?? 0}
+              total={p.microsectores.length}
+              onAddHere={() => p.onAddHereMicro(selectedMicro)}
+            />
+          ) : (
+            <MicroRanking
+              total={p.microsectores.length}
+              perfilCounts={p.perfilCounts}
+              perfilFilter={p.perfilFilter}
+              onPerfilFilter={p.onPerfilFilter}
+              barrioNombre={barrioFilterNombre}
+              onClearBarrio={() => setBarrioFilter(null)}
+              query={microQuery}
+              onQuery={setMicroQuery}
+              sortId={microSortId}
+              onSort={setMicroSortId}
+              ranking={microRanking}
+              sort={microSort}
+              onSelect={(id) => p.onSelectMicro(id, true)}
+            />
+          )
+        ) : selected ? (
           <Ficha
+            micros={selectedMicros}
+            onSelectMicro={(id) => p.onSelectMicro(id, true)}
+            onDrill={() => {
+              setBarrioFilter(selected.properties.id);
+              p.onDrillVecinal(selected.properties.id);
+            }}
             v={selected}
             rank={brechaRank.get(selected.properties.id) ?? 0}
             total={p.vecinales.length}
@@ -405,7 +585,13 @@ function Ficha({
   reportes,
   onAddHere,
   onSelectReporte,
+  micros,
+  onSelectMicro,
+  onDrill,
 }: {
+  micros: MicroFeature[];
+  onSelectMicro: (id: string) => void;
+  onDrill: () => void;
   v: VecinalFeature;
   rank: number;
   total: number;
@@ -430,6 +616,53 @@ function Ficha({
           <span className="text-slate-300">(IDECOR)</span>
         </div>
       </div>
+
+      {micros.length > 0 && (
+        <section className="rounded-lg border border-sky-400/40 bg-sky-500/[0.07] p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-50">
+              <span className="text-sky-400">
+                <Layers className="w-3.5 h-3.5" />
+              </span>
+              Desglose en Microsectores ({micros.length} {micros.length === 1 ? 'sector' : 'sectores'})
+            </div>
+          </div>
+          <p className="mt-1 text-xs text-slate-300 leading-relaxed">Ordenados por índice de brecha. Tocá uno para verlo en el mapa.</p>
+          <ul className="mt-2 space-y-1">
+            {micros.map((m) => {
+              const x = m.properties;
+              return (
+                <li key={x.id}>
+                  <button
+                    onClick={() => onSelectMicro(x.id)}
+                    className="w-full text-left rounded-md border border-slate-700/80 bg-[#0b0f14]/70 px-2 py-1.5 hover:border-sky-400/60 hover:bg-slate-800/70 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="flex-1 min-w-0 text-[13px] font-medium text-slate-100 truncate">{x.sector_label}</span>
+                      <span className="text-xs font-mono-num text-slate-300">{fmtNum(x.manzanas_cant)} mz</span>
+                      <span className="text-xs font-mono-num font-semibold" style={{ color: metricColor(BRECHA_METRIC, x.indice_brecha) }}>
+                        {fmtNum(x.indice_brecha, 1)}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <PerfilPill perfil={x.perfil} small />
+                      <span className="text-[11px] font-mono-num text-slate-300">
+                        Pav {fmtNum(x.pct_pavimentado, 0)}% · Cloac {fmtNum(x.pct_cloacas, 0)}% · Gas {fmtNum(x.pct_gas, 0)}%
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button
+            onClick={onDrill}
+            className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-md text-[13px] font-semibold bg-sky-500 text-slate-950 hover:bg-sky-400 transition-colors"
+          >
+            <Layers className="w-3.5 h-3.5" /> Desglosar barrio en el mapa
+          </button>
+        </section>
+      )}
 
       <div className="rounded-lg border border-slate-800 bg-[#0b0f14]/60 p-2.5">
         <div className="flex items-baseline justify-between">
@@ -563,6 +796,272 @@ function Ficha({
           className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-md text-[13px] font-semibold bg-sky-500/15 border border-sky-400/40 text-sky-200 hover:bg-sky-500/25 transition-colors"
         >
           <MapPinPlus className="w-3.5 h-3.5" /> + Cargar problema aquí
+        </button>
+      </Section>
+    </>
+  );
+}
+
+/* ------------------------------------------------------ microsector ranking */
+
+function MicroRanking({
+  total,
+  perfilCounts,
+  perfilFilter,
+  onPerfilFilter,
+  barrioNombre,
+  onClearBarrio,
+  query,
+  onQuery,
+  sortId,
+  onSort,
+  ranking,
+  sort,
+  onSelect,
+}: {
+  total: number;
+  perfilCounts: Record<PerfilUrbano, number>;
+  perfilFilter: PerfilUrbano | null;
+  onPerfilFilter: (p: PerfilUrbano | null) => void;
+  barrioNombre: string | null;
+  onClearBarrio: () => void;
+  query: string;
+  onQuery: (q: string) => void;
+  sortId: MicroSortId;
+  onSort: (id: MicroSortId) => void;
+  ranking: { m: MicroFeature; raw: number; frac: number }[];
+  sort: MicroSortDef;
+  onSelect: (id: string) => void;
+}) {
+  const chip = (active: boolean, color?: string) =>
+    `inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-semibold transition-colors ${
+      active ? 'text-slate-50' : 'text-slate-300 hover:text-slate-100 border-slate-700/90 bg-[#0b0f14]/70'
+    }`;
+  return (
+    <>
+      <div className="rounded-lg border border-slate-700/80 bg-[#0b0f14]/60 p-2.5 space-y-2">
+        <p className="text-xs text-slate-300 leading-relaxed">
+          {fmtNum(total)} microsectores homogéneos que agrupan las 3.188 manzanas oficiales de IDECOR y las redes del SIG Municipal. Elegí un perfil para aislarlo en el mapa.
+        </p>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por perfil urbano">
+          <button
+            onClick={() => onPerfilFilter(null)}
+            aria-pressed={perfilFilter === null}
+            className={chip(perfilFilter === null)}
+            style={perfilFilter === null ? { borderColor: '#cbd5e1', background: '#cbd5e122' } : undefined}
+          >
+            Todos ({fmtNum(total)})
+          </button>
+          {PERFILES.map((pf) => {
+            const active = perfilFilter === pf;
+            const c = PERFIL_COLORS[pf];
+            return (
+              <button
+                key={pf}
+                onClick={() => onPerfilFilter(active ? null : pf)}
+                aria-pressed={active}
+                className={chip(active)}
+                style={active ? { borderColor: c, background: `${c}30` } : undefined}
+              >
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c }} />
+                {pf} ({fmtNum(perfilCounts[pf])})
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {barrioNombre && (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-sky-400/40 bg-sky-500/10 px-2.5 py-1.5 text-xs text-sky-100">
+            <span className="truncate">Barrio: <b className="text-white">{barrioNombre}</b></span>
+            <button onClick={onClearBarrio} className="p-0.5 text-sky-200 hover:text-white" aria-label="Quitar filtro de barrio">
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-300 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            placeholder="Buscar microsector o barrio…"
+            className="w-full bg-[#0b0f14] border border-slate-700 rounded-md pl-8 pr-7 py-1.5 text-[13px] text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-500/70"
+            aria-label="Buscar microsector"
+          />
+          {query && (
+            <button onClick={() => onQuery('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-300 hover:text-white" aria-label="Limpiar búsqueda">
+              <X className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+        <select
+          value={sortId}
+          onChange={(e) => onSort(e.target.value as MicroSortId)}
+          className="w-full bg-[#0b0f14] border border-slate-700 rounded-md px-2 py-1.5 text-[13px] text-slate-200 focus:outline-none focus:border-sky-500/70"
+          aria-label="Ordenar microsectores"
+        >
+          {MICRO_SORTS.map((x) => (
+            <option key={x.id} value={x.id}>
+              Ordenar: {x.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <ol className="space-y-px">
+        {ranking.map(({ m, frac }, i) => (
+          <li key={m.properties.id}>
+            <button onClick={() => onSelect(m.properties.id)} className="w-full text-left px-2 py-1.5 rounded-md hover:bg-slate-800/70 group">
+              <div className="flex items-baseline gap-2">
+                <span className="w-6 text-right text-xs font-mono-num text-slate-400">{i + 1}</span>
+                <span className="w-2 h-2 rounded-full shrink-0 self-center" style={{ background: PERFIL_COLORS[m.properties.perfil] }} title={m.properties.perfil} />
+                <span className="flex-1 min-w-0 text-[13px] text-slate-200 truncate group-hover:text-white">{m.properties.nombre}</span>
+                <span className="text-xs font-mono-num text-slate-300">{sort.fmt(m)}</span>
+              </div>
+              <div className="ml-8 mt-1 h-[3px] rounded-full bg-slate-800 overflow-hidden">
+                <div className="h-full rounded-full" style={{ width: `${frac * 100}%`, background: sort.color(m) }} />
+              </div>
+            </button>
+          </li>
+        ))}
+        {ranking.length === 0 && <li className="text-[13px] text-slate-300 px-2 py-4 text-center">Ningún microsector coincide con los filtros.</li>}
+      </ol>
+    </>
+  );
+}
+
+/* ------------------------------------------------------- microsector ficha */
+
+function MicroFicha({ m, rank, total, onAddHere }: { m: MicroFeature; rank: number; total: number; onAddHere: () => void }) {
+  const x = m.properties;
+  const b = brechaLabel(x.indice_brecha);
+  // Unit costs: pavement per block; the $26 M agua+cloacas unit is split 50/50 so a block lacking only one network costs half.
+  const mitadRedes = COSTO_AGUA_CLOACAS_CUADRA_PESOS / 2;
+  const obras = [
+    { k: 'Pavimento', n: x.cuadras_sin_pav, unit: COSTO_CUADRA_PESOS, color: SURFACE_COLORS.tierra_sin_cordon },
+    { k: 'Agua potable', n: x.cuadras_sin_agua, unit: mitadRedes, color: REDES[0].color },
+    { k: 'Cloacas', n: x.cuadras_sin_cloacas, unit: mitadRedes, color: REDES[1].color },
+    { k: 'Alumbrado LED', n: x.cuadras_sin_luz, unit: COSTO_LED_CUADRA_PESOS, color: REDES[3].color },
+  ].map((o) => ({ ...o, costo: o.n * o.unit }));
+  const total$ = obras.reduce((a, o) => a + o.costo, 0);
+  const servicios = [
+    { r: REDES[0], pct: x.pct_agua, label: 'Agua potable' },
+    { r: REDES[1], pct: x.pct_cloacas, label: 'Cloacas' },
+    { r: REDES[2], pct: x.pct_gas, label: 'Gas natural' },
+    { r: REDES[3], pct: x.pct_luminarias, label: 'Alumbrado' },
+  ];
+
+  return (
+    <>
+      <div>
+        <h2 className="text-base font-semibold text-slate-50 leading-tight">{x.nombre}</h2>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <PerfilPill perfil={x.perfil} />
+          <span className="text-xs text-slate-300 font-mono-num">
+            {fmtNum(x.manzanas_cant)} manzanas · {fmtNum(x.area_ha, 1)} ha
+          </span>
+        </div>
+        <div className="mt-1 text-xs text-slate-300 leading-snug">
+          {x.zonificacion.replace(/\u0096/g, '–')} <span className="text-slate-300">(IDECOR)</span>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-slate-800 bg-[#0b0f14]/60 p-2.5">
+        <div className="flex items-baseline justify-between">
+          <span className="text-xs font-semibold text-slate-200">Índice de Brecha</span>
+          <span className={`text-xs font-semibold ${b.tone}`}>{b.text}</span>
+        </div>
+        <div className="flex items-end gap-2 mt-1.5">
+          <span className="font-mono-num text-3xl font-semibold text-slate-50 leading-none">{fmtNum(x.indice_brecha, 1)}</span>
+          <span className="text-[13px] text-slate-300 font-mono-num pb-0.5">/ 100 · puesto {rank} de {total}</span>
+        </div>
+        <div className="mt-2 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div className="h-full rounded-full" style={{ width: `${Math.min(100, x.indice_brecha)}%`, background: metricColor(BRECHA_METRIC, x.indice_brecha) }} />
+        </div>
+      </div>
+
+      <Section icon={<Droplets className="w-3.5 h-3.5" />} title="Servicios Básicos (SIG Municipal)" source="SIG Municipal">
+        <div className="space-y-2.5">
+          {servicios.map((sv) => (
+            <CoverageBar key={sv.r.id} label={sv.label} pct={sv.pct} color={sv.r.color} />
+          ))}
+        </div>
+        <div className="mt-2.5 flex items-baseline justify-between rounded-md bg-slate-800/60 border border-slate-700/80 px-2.5 py-2">
+          <span className="text-[13px] font-semibold text-slate-100">Déficit promedio de servicios</span>
+          <span className={`font-mono-num text-base font-semibold ${x.deficit_servicios_pct >= 30 ? 'text-red-300' : x.deficit_servicios_pct >= 15 ? 'text-amber-300' : 'text-emerald-300'}`}>
+            {fmtNum(x.deficit_servicios_pct, 1)} %
+          </span>
+        </div>
+      </Section>
+
+      <Section icon={<Route className="w-3.5 h-3.5" />} title="Infraestructura Vial" source="SIG Municipal + IDECOR">
+        <Row
+          k={
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-1 rounded-full" style={{ background: SURFACE_COLORS.pavimento }} /> Pavimento
+            </span>
+          }
+          v={`${fmtNum(x.pct_pavimentado, 1)} %`}
+        />
+        <Row
+          k={
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-1 rounded-full" style={{ background: SURFACE_COLORS.cordon_cuneta }} /> Cordón cuneta
+            </span>
+          }
+          v={`${fmtNum(x.pct_cordon_cuneta, 1)} %`}
+          tone="text-yellow-300"
+        />
+        <Row
+          k={
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-1 rounded-full" style={{ background: SURFACE_COLORS.tierra_sin_cordon }} /> Sin pavimentar
+            </span>
+          }
+          v={`${fmtNum(x.pct_tierra_total, 1)} % (~${fmtNum(x.cuadras_sin_pav)} cuadras)`}
+          tone="text-orange-300"
+        />
+        <Row k="Cuadras estimadas" v={fmtNum(x.cuadras_est)} tone="text-slate-300" />
+      </Section>
+
+      <Section icon={<Landmark className="w-3.5 h-3.5" />} title="Estimación de Obra para Cerrar este Microsector" source="Supuestos">
+        {total$ === 0 ? (
+          <p className="text-xs text-slate-300 leading-relaxed">Sin obra pendiente de pavimento, agua, cloacas ni alumbrado según las capas oficiales.</p>
+        ) : (
+          <>
+            <div className="space-y-1">
+              {obras.map((o) => (
+                <div key={o.k} className="flex items-baseline justify-between gap-3 text-[13px]">
+                  <span className="text-slate-300 min-w-0">
+                    <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style={{ background: o.color }} />
+                    {o.k}{' '}
+                    <span className="text-xs text-slate-400 font-mono-num">
+                      {fmtNum(o.n)} × {money(o.unit)}
+                    </span>
+                  </span>
+                  <span className="font-mono-num text-slate-100 shrink-0">{money(o.costo)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 rounded-md bg-amber-500/10 border border-amber-500/30 p-2.5">
+              <div className="text-xs uppercase tracking-wide text-amber-200">Total para consolidar el sector</div>
+              <div className="font-mono-num text-lg font-semibold text-amber-100 leading-tight">{fmtPesosM(total$)}</div>
+              <div className="text-xs text-amber-100/90 leading-relaxed mt-0.5">
+                <span className="font-mono-num">{fmtNum((total$ / PRESUPUESTO_VIGENTE_PESOS) * 100, 2)} %</span> del presupuesto vigente 2026.
+              </div>
+            </div>
+          </>
+        )}
+        <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
+          Costos unitarios por cuadra: pavimento {money(COSTO_CUADRA_PESOS)}, agua + cloacas {money(COSTO_AGUA_CLOACAS_CUADRA_PESOS)} (se reparte {money(mitadRedes)} por red faltante),
+          alumbrado LED {money(COSTO_LED_CUADRA_PESOS)}. Gas natural no se incluye (sin costo unitario). Estimación orientativa.
+        </p>
+        <button
+          onClick={onAddHere}
+          className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-md text-[13px] font-semibold bg-sky-500/15 border border-sky-400/40 text-sky-200 hover:bg-sky-500/25 transition-colors"
+        >
+          <MapPinPlus className="w-3.5 h-3.5" /> + Registrar problema aquí
         </button>
       </Section>
     </>
