@@ -107,6 +107,31 @@ export interface PresupuestoData {
     ejecutado_3t: number;
     anualizado_est: number;
   }>;
+  programas_operativos: Array<{
+    code: string;
+    name: string;
+    area_code: string;
+    area_name: string;
+    subarea_name: string;
+    finalidad: string;
+    funcion_grupo: string;
+    criticidad: 'esencial' | 'operativo' | 'gestion' | 'discrecional' | 'financiero';
+    impacto_cierre: string;
+    original: number;
+    modificado: number;
+    ejecutado_3t: number;
+    personal_mod: number;
+    personal_ejec_3t: number;
+    personal_permanente_mod: number;
+    personal_temporario_mod: number;
+    horas_extras_anual_est: number;
+    operativo_mod: number;
+    capital_mod: number;
+    deuda_y_figurativos_mod: number;
+    pct_personal: number;
+    pct_temporario: number;
+    top_partidas: Array<{ code: string; name: string; ejecutado: number }>;
+  }>;
   areas: Array<{
     code: string;
     name: string;

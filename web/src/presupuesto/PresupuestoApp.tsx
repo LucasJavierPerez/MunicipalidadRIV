@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Calculator, Gauge, Landmark, ListTree, Loader2 } from 'lucide-react';
+import { AlertTriangle, Calculator, Gauge, Landmark, ListTree, Loader2, Users } from 'lucide-react';
 import type { PresupuestoData } from '../types/presupuesto';
 import DiagnosticoTab from './DiagnosticoTab';
 import DesgloseTab from './DesgloseTab';
 import IngresosDeudaTab from './IngresosDeudaTab';
 import SimuladorTab from './SimuladorTab';
+import ProgramasPersonalTab from './ProgramasPersonalTab';
 
-type TabId = 'diagnostico' | 'desglose' | 'ingresos' | 'simulador';
+type TabId = 'diagnostico' | 'desglose' | 'ingresos' | 'simulador' | 'programas';
 
 const TABS: Array<{ id: TabId; label: string; short: string; icon: typeof Gauge }> = [
   { id: 'diagnostico', label: 'Diagnóstico y Hallazgos', short: 'Diagnóstico', icon: Gauge },
   { id: 'desglose', label: 'Desglose Exhaustivo', short: 'Desglose', icon: ListTree },
   { id: 'ingresos', label: 'Ingresos, CAIF y Deuda', short: 'Ingresos y Deuda', icon: Landmark },
   { id: 'simulador', label: 'Simulador de Autosuficiencia', short: 'Simulador', icon: Calculator },
+  { id: 'programas', label: 'Programas y Personal', short: 'Programas', icon: Users },
 ];
 
 export default function PresupuestoApp() {
@@ -106,6 +108,7 @@ export default function PresupuestoApp() {
         {tab === 'desglose' && <DesgloseTab data={data} />}
         {tab === 'ingresos' && <IngresosDeudaTab data={data} />}
         {tab === 'simulador' && <SimuladorTab data={data} />}
+        {tab === 'programas' && <ProgramasPersonalTab data={data} />}
       </div>
     </div>
   );

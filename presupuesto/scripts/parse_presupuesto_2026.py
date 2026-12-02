@@ -43,29 +43,36 @@ def parse_gastos():
     ppri_totals = defaultdict(lambda: {"name": "", "inciso": "", "ejecutado": 0.0, "pagado": 0.0})
     ppar_totals = defaultdict(lambda: {"name": "", "inciso": "", "ppri": "", "ejecutado": 0.0, "pagado": 0.0})
 
-    # Regexes for hierarchy codes at start of line
-    re_area_sub = re.compile(r"^\s*(\d{1,2}),(\d{2})\s+(.+)$")
+    # Regexes for hierarchy codes at start of line (area/subarea must be followed by uppercase text, never numeric continuation lines starting with 0,00)
+    re_area_sub = re.compile(r"^\s*([1-9]\d?),(\d{2})\s+([A-ZÁÉÍÓÚÑ].+)$")
     re_prog_sub = re.compile(r"^\s*(\d{2})\.(\d{2})\.(\d{4})\.(\d{2})\s+(.+)$")
     re_item = re.compile(r"^\s*(\d{2})\.(\d{2})\.(\d{4})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})\s+(.+)$")
 
-    def extract_nums_and_label(rest, next_line=None):
-        """Extract Argentine formatted numbers from rest (and optionally next_line if wrapped)."""
+    def extract_nums_and_label(rest, idx):
+        """Extract Argentine formatted numbers from rest (and up to 3 wrapped continuation lines)."""
         matches = list(NUM_RE.finditer(rest))
         if len(matches) >= 3:
             label = clean_name(rest[: matches[0].start()])
             nums = [parse_ar(m.group(0)) for m in matches]
             tail = clean_name(rest[matches[-1].end() :])
             return label, nums, tail
-        if next_line is not None:
-            # Check if next_line has no hierarchy code and has the numbers
-            if not re_area_sub.match(next_line) and not re_prog_sub.match(next_line) and not re_item.match(next_line):
-                m2 = list(NUM_RE.finditer(next_line))
-                if len(m2) >= 3:
-                    label = clean_name(rest)
-                    nums = [parse_ar(m.group(0)) for m in m2]
-                    tail = clean_name(next_line[m2[-1].end() :])
-                    return label, nums, tail
-        return clean_name(rest), [parse_ar(m.group(0)) for m in matches], ""
+        acc_label = [rest]
+        for step in range(1, 4):
+            if idx + step >= len(lines):
+                break
+            nl = lines[idx + step]
+            if re_area_sub.match(nl) or re_prog_sub.match(nl) or re_item.match(nl) or "\x0c" in nl:
+                break
+            m2 = list(NUM_RE.finditer(nl))
+            if len(m2) >= 3:
+                acc_label.append(nl[: m2[0].start()])
+                label = clean_name(" ".join(acc_label))
+                nums = [parse_ar(m.group(0)) for m in m2]
+                tail = clean_name(nl[m2[-1].end() :])
+                return label, nums, tail
+            if nl.strip():
+                acc_label.append(nl.strip())
+        return clean_name(" ".join(acc_label)), [parse_ar(m.group(0)) for m in matches], ""
 
     def map_full_cols(nums):
         """Full 9-column row: Original, Modificado, Preventivo, Definitivo, SaldoDef, SaldoDisp, Ejecutado, Pagado, SaldoPagar."""
@@ -113,7 +120,7 @@ def parse_gastos():
         m = re_item.match(line)
         if m:
             aa, ss, pppp, sp, ii, pp, pr, rest = m.groups()
-            label, nums, _ = extract_nums_and_label(rest, nxt)
+            label, nums, _ = extract_nums_and_label(rest, i)
             cols = map_full_cols(nums)
             if cols:
                 code = f"{aa}.{ss}.{pppp}.{sp}.{ii}.{pp}.{pr}"
@@ -178,7 +185,7 @@ def parse_gastos():
         m = re_prog_sub.match(line)
         if m:
             aa, ss, pppp, sp, rest = m.groups()
-            label, nums, tail = extract_nums_and_label(rest, nxt)
+            label, nums, tail = extract_nums_and_label(rest, i)
             cols = map_full_cols(nums)
             if cols:
                 code = f"{aa}.{ss}.{pppp}.{sp}"
@@ -260,7 +267,7 @@ def parse_gastos():
             a_str, sa_str, rest = m.groups()
             a_int, sa_int = int(a_str), int(sa_str)
             if a_int >= 1 and re.match(r"^[A-ZÁÉÍÓÚÑ]", rest.strip()):
-                label, nums, _ = extract_nums_and_label(rest, nxt)
+                label, nums, _ = extract_nums_and_label(rest, i)
                 cols = map_full_cols(nums)
                 if cols:
                     if sa_int == 0:

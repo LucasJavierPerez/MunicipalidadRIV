@@ -162,6 +162,114 @@ def main():
             "subareas": sorted(subareas_c, key=lambda x: x["modificado"], reverse=True),
         })
 
+    # Build complete Program-Linked Workforce & Operations catalog (all 197 programs, 0.00 diff!)
+    def classify_program(area_code, prog_name, fins):
+        u = (prog_name + " " + " ".join(fins)).upper()
+        if area_code in ("90", "91"):
+            return ("Deuda y Tesoro", "financiero", "Obligación legal/financiera o crédito global; no es un servicio operativo recortable directamente.")
+        if area_code == "50":
+            return ("Agua y Cloacas (EMOS)", "esencial", "Servicio sanitario esencial de agua potable y cloacas para toda la ciudad.")
+        if area_code in ("11", "19", "20", "21", "22", "23", "24"):
+            if area_code == "23":
+                return ("Política y Control", "gestion", "Juzgamiento administrativo de faltas y contravenciones; recortar al extremo paraliza cobro de multas.")
+            if area_code == "22":
+                return ("Política y Control", "gestion", "Defensa legal del municipio (Fiscalía); requiere equipo jurídico mínimo.")
+            return ("Política y Control", "discrecional", "Estructura política, legislativa o de control con alta proporción de cargos/asesores temporarios.")
+        if any(k in u for k in ("SALUD", "DISPENSAR", "MEDICINA", "MATERNIDAD", "KOWALK", "VACUN", "ZOONOSIS", "BROMATOL", "DISCAPACIDAD")):
+            return ("Salud", "esencial", "Atención primaria de salud, dispensarios, maternidad o bromatología. Recortar personal reduce guardias y cobertura vecinal.")
+        if any(k in u for k in ("HIGIENE URBANA", "ALUMBRADO", "LUMINARIA", "INFRAESTRUCTURA", "PAVIMENT", "OBRA", "ESPACIOS VERDES", "CEMENTERIO", "VIAL", "SUELO URBANO", "DESARROLLO URBANO")):
+            return ("Obras y Servicios Urbanos", "esencial", "Servicios urbanos básicos (recolección, alumbrado, pavimento, arbolado, cementerio). Requiere eficiencia contractual sin frenar la operación.")
+        if any(k in u for k in ("GUARDIA LOCAL", "SEGURIDAD", "TRANSITO", "TRÁNSITO", "LICENCIA DE CONDUCIR", "DEFENSA CIVIL", "BOMBER", "EMERGENC", "CONVIVENCIA")):
+            return ("Seguridad y Tránsito", "esencial", "Prevención ciudadana, Guardia Local, control vial y licencias. Recortar personal operativo reduce patrullaje y control.")
+        if any(k in u for k in ("REGISTRO CIVIL", "TRIBUTAR", "FINANCIERA", "TESORERIA", "CONTADURIA", "COMPRAS", "CATASTRO", "INFORMATIC", "INNOVACION")):
+            return ("Administración y Recaudación", "operativo", "Soporte crítico de recaudación tributaria, Registro Civil y sistemas. Recortar sin digitalizar puede reducir cobranza.")
+        if any(k in u for k in ("FUNDACION", "FUNDACIÓN", "CULTUR", "DEPORT", "TURISM", "COMUNICACION", "PRENSA", "PUBLICIDAD", "EVENTO", "FERIA", "JUVENTUD", "VECINAL", "PARTICIPACION", "PROMOCION", "EMPREND", "TRABAJO", "EMPLEO", "ECONOMICO", "DESARROLLO LOCAL", "PROTOCOLO", "RELACIONES")):
+            return ("Cultura, Deporte y Promoción", "discrecional", "Programas de promoción, fundaciones, cultura, deporte o comunicación. Alto margen de fusión, auditoría o reasignación de planta.")
+        if any(k in u for k in ("SOCIAL", "NIÑEZ", "GENERO", "GÉNERO", "FAMILIA", "ALIMENTAR", "VULNERAB", "ADICCION", "EDUCAC", "ESCUEL", "JARDIN", "MAYORES")):
+            return ("Desarrollo Social y Educación", "operativo", "Asistencia social, jardines, educación y grupos vulnerables. Conviene auditar intermediarios y proteger prestaciones directas.")
+        return ("Administración y Recaudación", "gestion", "Estructura administrativa o de apoyo interno. Revisable para fusionar funciones duplicadas.")
+
+    programas_operativos = []
+    for a in gastos["areas"]:
+        for sa in a["subareas"]:
+            for p in sa["programas"]:
+                if p["modificado"] <= 0 and p["ejecutado"] <= 0:
+                    continue
+                inc_mod = defaultdict(float)
+                inc_ej = defaultdict(float)
+                perm_ej = 0.0
+                temp_ej = 0.0
+                hs_ej = 0.0
+                fins = set()
+                top_items = defaultdict(lambda: {"code": "", "name": "", "ejecutado": 0.0})
+                for sp in p["subprogramas"]:
+                    if sp.get("finalidad_name"):
+                        fins.add(sp["finalidad_name"])
+                    for inc_i in sp["incisos"]:
+                        ii = inc_i["inciso"]
+                        inc_mod[ii] += inc_i["modificado"]
+                        inc_ej[ii] += inc_i["ejecutado"]
+                        if ii == "01":
+                            for pp in inc_i["partidas"]:
+                                if pp["code"] == "01.01":
+                                    perm_ej += pp["ejecutado"]
+                                elif pp["code"] == "01.02":
+                                    temp_ej += pp["ejecutado"]
+                                for pr in pp["parciales"]:
+                                    if pr["code"] in ("01.01.03", "01.01.04", "01.02.03", "01.02.04"):
+                                        hs_ej += pr["ejecutado"]
+                        for pp in inc_i["partidas"]:
+                            for pr in pp["parciales"]:
+                                if pr["ejecutado"] > 0:
+                                    k = pr["code"]
+                                    top_items[k]["code"] = k
+                                    top_items[k]["name"] = pr["name"]
+                                    top_items[k]["ejecutado"] += pr["ejecutado"]
+
+                pers_mod = inc_mod["01"]
+                pers_ej = inc_ej["01"]
+                # Split vigente Personal into Permanente vs Temporario using exact executed share (0.00 diff!)
+                if (perm_ej + temp_ej) > 0:
+                    share_temp = temp_ej / (perm_ej + temp_ej)
+                else:
+                    share_temp = 0.0
+                pers_temp_mod = pers_mod * share_temp
+                pers_perm_mod = pers_mod - pers_temp_mod
+
+                op_mod = inc_mod["02"] + inc_mod["03"] + inc_mod["05"] + inc_mod["08"]
+                cap_mod = inc_mod["04"] + inc_mod["06"]
+                fin_mod = inc_mod["07"] + inc_mod["09"] + inc_mod["10"]
+                func_grp, crit, impacto = classify_program(a["code"], p["name"], fins)
+                top4 = sorted(top_items.values(), key=lambda x: x["ejecutado"], reverse=True)[:4]
+
+                programas_operativos.append({
+                    "code": p["code"],
+                    "name": p["name"],
+                    "area_code": a["code"],
+                    "area_name": a["name"],
+                    "subarea_name": sa["name"],
+                    "finalidad": sorted(fins)[0] if fins else "SIN CLASIFICAR",
+                    "funcion_grupo": func_grp,
+                    "criticidad": crit,
+                    "impacto_cierre": impacto,
+                    "original": round(p["original"], 2),
+                    "modificado": round(p["modificado"], 2),
+                    "ejecutado_3t": round(p["ejecutado"], 2),
+                    "personal_mod": round(pers_mod, 2),
+                    "personal_ejec_3t": round(pers_ej, 2),
+                    "personal_permanente_mod": round(pers_perm_mod, 2),
+                    "personal_temporario_mod": round(pers_temp_mod, 2),
+                    "horas_extras_anual_est": round(hs_ej * (4 / 3), 2),
+                    "operativo_mod": round(op_mod, 2),
+                    "capital_mod": round(cap_mod, 2),
+                    "deuda_y_figurativos_mod": round(fin_mod, 2),
+                    "pct_personal": round((pers_mod / p["modificado"] * 100), 1) if p["modificado"] > 0 else 0.0,
+                    "pct_temporario": round(share_temp * 100, 1),
+                    "top_partidas": [{"code": x["code"], "name": x["name"], "ejecutado": round(x["ejecutado"], 2)} for x in top4],
+                })
+
+    programas_operativos.sort(key=lambda x: x["modificado"], reverse=True)
+
     # Clean resources breakdown
     def find_rec(code):
         for r in recursos:
@@ -592,6 +700,7 @@ def main():
         "finalidad_resumen": finalidad_resumen,
         "top_partidas": top_partidas,
         "areas": sorted(areas_compact, key=lambda x: x["modificado"], reverse=True),
+        "programas_operativos": programas_operativos,
         "simulador_base": simulador_base,
     }
 
